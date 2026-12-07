@@ -106,7 +106,13 @@ export async function onRequestPost(context: Context): Promise<Response> {
     if (response.status !== 201) throw Error('storage');
     const rows = await response.json();
     if (!Array.isArray(rows) || rows.length !== 1 || !isRfqId(rows[0]?.id)) throw Error('receipt');
-    scheduleRfqNotification(env, rows[0].id, context.waitUntil?.bind(context));
+    const names = record.first_name ? [['名', record.first_name], ['姓', record.last_name]] : [['姓名', record.name]];
+    const details = [
+      ...names, ['公司', record.company], ['邮箱', record.email], ['国家/地区', record.country],
+      ['商品', record.product_slug], ['款式与数量', record.quantity_note],
+    ].flatMap(([label, value]) => value ? [`${label}：${value}`] : []);
+    const text = `${details.join('\n')}\n\n项目详情：\n${record.message}`;
+    scheduleRfqNotification(env, rows[0].id, text, context.waitUntil?.bind(context));
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
   }
   catch { return reply(503, { error: 'error.storage' }); }

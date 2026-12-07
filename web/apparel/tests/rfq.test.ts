@@ -21,19 +21,32 @@ function fixture(body: unknown, upstream: Response | Error = Response.json([{ id
   const request = new Request(`https://example.invalid${path}`, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'User-Agent': 'CI RFQ gate' } });
   return { writes, pending, run: (bindings: Parameters<typeof onRequestPost>[0]['env'] = env) => onRequestPost({ request, env: bindings, waitUntil: (task: Promise<unknown>) => { pending.push(task); } }) };
 }
-test('an acknowledged inquiry sends only its ID to the private mailer after storage', async () => {
-  const f = fixture(valid);
+test('a stored inquiry forwards the original form text separately to both staff inboxes', async () => {
+  const message = '请报价 100 件。\n\n保留 <原文> 和换行。';
+  const f = fixture({
+    ...valid, first_name: '小明', last_name: '陈', quantity_note: '两款各 50 件',
+    country: '中国', product_slug: 'crew-fleece-8900-32', message,
+    source_page: '/contact?source=internal', to: 'outsider@example.invalid',
+  });
+  const accepted = spyOn(console, 'info').mockImplementation(() => {});
+  const send = mock(async (_message: { from: string; to: string; subject: string; text: string }) => ({ messageId: 'ci-mail-id' }));
+  let writesAtNotification = 0;
   const notify = mock(async (request: Request) => {
-    expect(f.writes).toHaveLength(1);
-    expect(request.headers.has('Authorization')).toBe(false);
-    expect(await request.json()).toEqual({ inquiryId: id });
-    return new Response(null, { status: 204 });
+    writesAtNotification = f.writes.length;
+    return mailer.fetch(request, { ...mailerEnv, RFQ_EMAIL: { send } });
   });
   expect((await f.run({ ...env, RFQ_MAILER: { fetch: notify } })).status).toBe(204);
   expect(f.pending).toHaveLength(1);
   await Promise.all(f.pending);
   expect(notify).toHaveBeenCalledTimes(1);
+  expect(writesAtNotification).toBe(1);
   expect(f.writes).toHaveLength(1);
+  expect(notify.mock.calls[0][0].headers.has('Authorization')).toBe(false);
+  expect(send.mock.calls.map(([mail]) => mail)).toEqual(recipients.map(to => ({
+    from: 'inquiries@notify.sourcyowear.com', to, subject: 'Sourcyo 新询盘',
+    text: `询盘编号：${id}\n\n名：小明\n姓：陈\n公司：${valid.company}\n邮箱：${valid.email}\n国家/地区：中国\n商品：crew-fleece-8900-32\n款式与数量：两款各 50 件\n\n项目详情：\n${message}`,
+  })));
+  expect(accepted.mock.calls).toEqual(Array(2).fill(['rfq_notification_accepted', { inquiryId: id, messageId: 'ci-mail-id' }]));
 });
 test('the honeypot and missing storage receipt schedule no staff notification', async () => {
   const notify = mock(async () => new Response(null, { status: 204 }));
@@ -67,8 +80,8 @@ test('a missing or rejected scheduler does not invoke the mailer', async () => {
   const notify = mock(async () => new Response(null, { status: 204 }));
   const bindings = { ...env, RFQ_MAILER: { fetch: notify } };
   spyOn(console, 'warn').mockImplementation(() => {});
-  scheduleRfqNotification(bindings, id);
-  scheduleRfqNotification(bindings, id, () => { throw Error('scheduler unavailable'); });
+  scheduleRfqNotification(bindings, id, valid.message);
+  scheduleRfqNotification(bindings, id, valid.message, () => { throw Error('scheduler unavailable'); });
   await Promise.resolve();
   expect(notify).not.toHaveBeenCalled();
 });
@@ -77,7 +90,7 @@ const recipients = ['ops@example.invalid', 'sales@example.invalid'];
 const mailerEnv = { RFQ_EMAIL_RECIPIENTS: recipients.join(','), SUPABASE_PROJECT_REF: 'abcdefghijklmnopqrst' };
 const mailRequest = (body: object = { inquiryId: id }) => new Request(rfqMailEndpoint, { method: 'POST', body: JSON.stringify(body) });
 
-test('private mailer only sends the inquiry reference separately to the two configured recipients', async () => {
+test('a previous Pages deployment can still send the original ID-only notice during rollout or rollback', async () => {
   const accepted = spyOn(console, 'info').mockImplementation(() => {});
   const send = mock(async (_message: { from: string; to: string; text: string }) => ({ messageId: 'ci-mail-id' }));
   const response = await mailer.fetch(mailRequest(), { ...mailerEnv, RFQ_EMAIL: { send } });
@@ -97,7 +110,10 @@ test('private mailer rejects untrusted fields and duplicate recipient configurat
   const bindings = { ...mailerEnv, RFQ_EMAIL: { send } };
   expect((await mailer.fetch(new Request(rfqMailEndpoint), bindings)).status).toBe(404);
   expect((await mailer.fetch(mailRequest({ inquiryId: 'bad-id' }), bindings)).status).toBe(400);
-  expect((await mailer.fetch(mailRequest({ inquiryId: id, to: valid.email }), bindings)).status).toBe(400);
+  expect((await mailer.fetch(mailRequest({ inquiryId: id, text: valid.message, to: valid.email }), bindings)).status).toBe(400);
+  for (const text of [null, '  ', 'x'.repeat(4097), { message: valid.message }]) {
+    expect((await mailer.fetch(mailRequest({ inquiryId: id, text }), bindings)).status).toBe(400);
+  }
   expect((await mailer.fetch(mailRequest(), { ...bindings, RFQ_EMAIL_RECIPIENTS: [recipients[0], recipients[0]].join(',') })).status).toBe(503);
   expect(send).not.toHaveBeenCalled();
 });
@@ -109,7 +125,7 @@ test('partial delivery does not skip the other destination or log the rejected a
     if (to === recipients[0]) throw Error(`provider rejected ${to}`);
     return { messageId: 'ci-accepted-id' };
   });
-  const response = await mailer.fetch(mailRequest(), { ...mailerEnv, RFQ_EMAIL: { send } });
+  const response = await mailer.fetch(mailRequest({ inquiryId: id, text: valid.message }), { ...mailerEnv, RFQ_EMAIL: { send } });
   expect(response.status).toBe(502);
   expect(send).toHaveBeenCalledTimes(2);
   expect(accepted).toHaveBeenCalledWith('rfq_notification_accepted', { inquiryId: id, messageId: 'ci-accepted-id' });
