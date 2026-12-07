@@ -3,19 +3,67 @@ import { afterEach, test, expect, mock, spyOn } from 'bun:test';
 import { onRequestPost } from '../functions/api/rfq';
 const id = '524f5000-0000-4000-8000-000000000001';
 const env = { SUPABASE_URL: 'https://database.example.invalid', SUPABASE_SECRET_KEY: 'ci-private-placeholder' };
+const noticeEnv = { ...env, RFQ_EMAIL_ACCOUNT_ID: 'a'.repeat(32), RFQ_EMAIL_API_TOKEN: 'synthetic-send-only-token', RFQ_EMAIL_RECIPIENTS: 'ops@example.invalid, sales@example.invalid' };
 const valid = { name: 'CI Buyer', company: 'CI Example', email: 'buyer@example.invalid', message: 'Please quote a sample.', website: '' };
 afterEach(() => mock.restore());
-function fixture(body: unknown, upstream: Response | Error = Response.json([{ id }], { status: 201 }), path = '/api/rfq') {
+function fixture(body: unknown, upstream: Response | Error = Response.json([{ id }], { status: 201 }), path = '/api/rfq', notify?: Response | Error) {
   const writes: Request[] = [];
+  const pending: Promise<unknown>[] = [];
   spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     // Workers supports manual/follow, but throws before network I/O for redirect:error.
     if (init?.redirect === 'error') throw new TypeError('Unsupported redirect mode');
-    writes.push(new Request(input, init));
-    if (upstream instanceof Error) throw upstream;
-    return upstream;
+    const write = new Request(input, init);
+    writes.push(write);
+    const response = write.url.startsWith('https://api.cloudflare.com/') && notify ? notify : upstream;
+    if (response instanceof Error) throw response;
+    return response;
   });
   const request = new Request(`https://example.invalid${path}`, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'User-Agent': 'CI RFQ gate' } });
-  return { writes, run: (bindings = env) => onRequestPost({ request, env: bindings }) };
+  return { writes, pending, run: (bindings: typeof env & Partial<typeof noticeEnv> = env) => onRequestPost({ request, env: bindings, waitUntil: (task: Promise<unknown>) => { pending.push(task); } }) };
+}
+test('an acknowledged inquiry schedules one staff notification without buyer data', async () => {
+  const accepted = spyOn(console, 'info').mockImplementation(() => {});
+  const f = fixture(valid, undefined, undefined, Response.json({ success: true, result: { message_id: 'ci-mail-id', delivered: ['ops@example.invalid'], queued: ['sales@example.invalid'] } }));
+  expect((await f.run(noticeEnv)).status).toBe(204);
+  expect(f.pending).toHaveLength(1);
+  await Promise.all(f.pending);
+  expect(f.writes).toHaveLength(2);
+  expect(f.writes[0].url).toBe(`${env.SUPABASE_URL}/rest/v1/apparel_rfq`);
+  const mail = f.writes[1];
+  expect(mail.url).toBe(`https://api.cloudflare.com/client/v4/accounts/${noticeEnv.RFQ_EMAIL_ACCOUNT_ID}/email/sending/send`);
+  expect(mail.headers.get('Authorization')).toBe(`Bearer ${noticeEnv.RFQ_EMAIL_API_TOKEN}`);
+  expect(mail.redirect).toBe('manual');
+  const body = await mail.json();
+  expect(body.from).toBe('inquiries@notify.sourcyowear.com');
+  expect(body.to).toEqual(['ops@example.invalid', 'sales@example.invalid']);
+  expect(body.text).toContain(id);
+  for (const value of [valid.name, valid.company, valid.email, valid.message, env.SUPABASE_SECRET_KEY]) expect(JSON.stringify(body)).not.toContain(value);
+  expect(accepted).toHaveBeenCalledWith('rfq_notification_accepted', { inquiryId: id, messageId: 'ci-mail-id' });
+});
+test('the honeypot and missing storage receipt schedule no staff notification', async () => {
+  const blocked = fixture({ ...valid, website: 'bot' });
+  expect((await blocked.run(noticeEnv)).status).toBe(204);
+  expect(blocked.writes).toHaveLength(0);
+  expect(blocked.pending).toHaveLength(0);
+
+  const rejected = fixture(valid, Response.json([{ id: 'invalid-id' }], { status: 201 }));
+  expect((await rejected.run(noticeEnv)).status).toBe(503);
+  expect(rejected.writes).toHaveLength(1);
+  expect(rejected.pending).toHaveLength(0);
+});
+for (const mail of [new Error('private provider detail'), Response.json({ success: true, result: { message_id: 'ci-mail-id', delivered: ['ops@example.invalid'], queued: [] } })]) {
+  test(`notification ${mail instanceof Error ? 'transport failure' : 'partial acceptance'} preserves the inquiry receipt`, async () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const f = fixture(valid, undefined, undefined, mail);
+    const response = await f.run(noticeEnv);
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe('');
+    await Promise.all(f.pending);
+    expect(f.writes).toHaveLength(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).toContain(id);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/private provider detail|example\.invalid|synthetic-send-only-token/);
+  });
 }
 test('valid RFQ inserts validated fields through private PostgREST and returns the DB id', async () => {
   const f = fixture({ ...valid, country: 'Test', product_slug: 'crew-fleece-8900-32', quantity_note: 'Sample request', source_page: '/contact', id: 'untrusted', created_at: 'untrusted', unknown: 'discard' });
