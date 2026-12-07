@@ -1,22 +1,129 @@
 /** RFQ contract gate; Bun stubs PostgREST, never contacts external storage or records real PII. */
 import { afterEach, test, expect, mock, spyOn } from 'bun:test';
 import { onRequestPost } from '../functions/api/rfq';
+import mailer from '../rfq-mailer';
+import { rfqMailEndpoint, scheduleRfqNotification } from '../rfq-notification';
 const id = '524f5000-0000-4000-8000-000000000001';
 const env = { SUPABASE_URL: 'https://database.example.invalid', SUPABASE_SECRET_KEY: 'ci-private-placeholder' };
 const valid = { name: 'CI Buyer', company: 'CI Example', email: 'buyer@example.invalid', message: 'Please quote a sample.', website: '' };
 afterEach(() => mock.restore());
 function fixture(body: unknown, upstream: Response | Error = Response.json([{ id }], { status: 201 }), path = '/api/rfq') {
   const writes: Request[] = [];
+  const pending: Promise<unknown>[] = [];
   spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     // Workers supports manual/follow, but throws before network I/O for redirect:error.
     if (init?.redirect === 'error') throw new TypeError('Unsupported redirect mode');
-    writes.push(new Request(input, init));
+    const write = new Request(input, init);
+    writes.push(write);
     if (upstream instanceof Error) throw upstream;
     return upstream;
   });
   const request = new Request(`https://example.invalid${path}`, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'User-Agent': 'CI RFQ gate' } });
-  return { writes, run: (bindings = env) => onRequestPost({ request, env: bindings }) };
+  return { writes, pending, run: (bindings: Parameters<typeof onRequestPost>[0]['env'] = env) => onRequestPost({ request, env: bindings, waitUntil: (task: Promise<unknown>) => { pending.push(task); } }) };
 }
+test('an acknowledged inquiry sends only its ID to the private mailer after storage', async () => {
+  const f = fixture(valid);
+  const notify = mock(async (request: Request) => {
+    expect(f.writes).toHaveLength(1);
+    expect(request.headers.has('Authorization')).toBe(false);
+    expect(await request.json()).toEqual({ inquiryId: id });
+    return new Response(null, { status: 204 });
+  });
+  expect((await f.run({ ...env, RFQ_MAILER: { fetch: notify } })).status).toBe(204);
+  expect(f.pending).toHaveLength(1);
+  await Promise.all(f.pending);
+  expect(notify).toHaveBeenCalledTimes(1);
+  expect(f.writes).toHaveLength(1);
+});
+test('the honeypot and missing storage receipt schedule no staff notification', async () => {
+  const notify = mock(async () => new Response(null, { status: 204 }));
+  const noticeEnv = { ...env, RFQ_MAILER: { fetch: notify } };
+  const blocked = fixture({ ...valid, website: 'bot' });
+  expect((await blocked.run(noticeEnv)).status).toBe(204);
+  expect(blocked.writes).toHaveLength(0);
+  expect(blocked.pending).toHaveLength(0);
+
+  const rejected = fixture(valid, Response.json([{ id: 'invalid-id' }], { status: 201 }));
+  expect((await rejected.run(noticeEnv)).status).toBe(503);
+  expect(rejected.writes).toHaveLength(1);
+  expect(rejected.pending).toHaveLength(0);
+  expect(notify).not.toHaveBeenCalled();
+});
+for (const mail of [new Error('private provider detail'), new Response(null, { status: 502 })]) {
+  test(`notification ${mail instanceof Error ? 'transport failure' : 'mailer failure'} preserves the inquiry receipt`, async () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const f = fixture(valid);
+    const response = await f.run({ ...env, RFQ_MAILER: { fetch: async () => { if (mail instanceof Error) throw mail; return mail; } } });
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe('');
+    await Promise.all(f.pending);
+    expect(f.writes).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).toContain(id);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/private provider detail|example\.invalid|synthetic-send-only-token/);
+  });
+}
+test('a missing or rejected scheduler does not invoke the mailer', async () => {
+  const notify = mock(async () => new Response(null, { status: 204 }));
+  const bindings = { ...env, RFQ_MAILER: { fetch: notify } };
+  spyOn(console, 'warn').mockImplementation(() => {});
+  scheduleRfqNotification(bindings, id);
+  scheduleRfqNotification(bindings, id, () => { throw Error('scheduler unavailable'); });
+  await Promise.resolve();
+  expect(notify).not.toHaveBeenCalled();
+});
+
+const recipients = ['ops@example.invalid', 'sales@example.invalid'];
+const mailerEnv = { RFQ_EMAIL_RECIPIENTS: recipients.join(','), SUPABASE_PROJECT_REF: 'abcdefghijklmnopqrst' };
+const mailRequest = (body: object = { inquiryId: id }) => new Request(rfqMailEndpoint, { method: 'POST', body: JSON.stringify(body) });
+
+test('private mailer only sends the inquiry reference separately to the two configured recipients', async () => {
+  const accepted = spyOn(console, 'info').mockImplementation(() => {});
+  const send = mock(async (_message: { from: string; to: string; text: string }) => ({ messageId: 'ci-mail-id' }));
+  const response = await mailer.fetch(mailRequest(), { ...mailerEnv, RFQ_EMAIL: { send } });
+  expect(response.status).toBe(204);
+  expect(send.mock.calls.map(([message]) => message.to)).toEqual(recipients);
+  for (const [mail] of send.mock.calls) {
+    expect(mail.from).toBe('inquiries@notify.sourcyowear.com');
+    expect(mail.text).toContain(id);
+    expect(mail.text).toContain(`https://supabase.com/dashboard/project/${mailerEnv.SUPABASE_PROJECT_REF}/editor`);
+    expect(JSON.stringify(mail)).not.toContain(valid.email);
+  }
+  expect(accepted).toHaveBeenCalledTimes(2);
+});
+
+test('private mailer rejects untrusted fields and duplicate recipient configuration before sending', async () => {
+  const send = mock(async () => ({ messageId: 'ci-mail-id' }));
+  const bindings = { ...mailerEnv, RFQ_EMAIL: { send } };
+  expect((await mailer.fetch(new Request(rfqMailEndpoint), bindings)).status).toBe(404);
+  expect((await mailer.fetch(mailRequest({ inquiryId: 'bad-id' }), bindings)).status).toBe(400);
+  expect((await mailer.fetch(mailRequest({ inquiryId: id, to: valid.email }), bindings)).status).toBe(400);
+  expect((await mailer.fetch(mailRequest(), { ...bindings, RFQ_EMAIL_RECIPIENTS: [recipients[0], recipients[0]].join(',') })).status).toBe(503);
+  expect(send).not.toHaveBeenCalled();
+});
+
+test('partial delivery does not skip the other destination or log the rejected address', async () => {
+  const accepted = spyOn(console, 'info').mockImplementation(() => {});
+  const warn = spyOn(console, 'warn').mockImplementation(() => {});
+  const send = mock(async ({ to }: { to: string }) => {
+    if (to === recipients[0]) throw Error(`provider rejected ${to}`);
+    return { messageId: 'ci-accepted-id' };
+  });
+  const response = await mailer.fetch(mailRequest(), { ...mailerEnv, RFQ_EMAIL: { send } });
+  expect(response.status).toBe(502);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(accepted).toHaveBeenCalledWith('rfq_notification_accepted', { inquiryId: id, messageId: 'ci-accepted-id' });
+  expect(warn).toHaveBeenCalledWith('rfq_notification_not_fully_accepted', { inquiryId: id });
+  expect(JSON.stringify([...warn.mock.calls, ...accepted.mock.calls])).not.toContain(recipients[0]);
+});
+
+test('mailer deployment has no public route and restricts mail sender and destinations', async () => {
+  const config = await Bun.file(new URL('../wrangler.rfq-mailer.json', import.meta.url)).json();
+  expect(config.workers_dev).toBe(false);
+  expect(config.preview_urls).toBe(false);
+  expect(config.routes).toBeUndefined();
+  expect(config.send_email).toEqual([{ name: 'RFQ_EMAIL', allowed_sender_addresses: ['inquiries@notify.sourcyowear.com'], allowed_destination_addresses: recipients }]);
+});
 test('valid RFQ inserts validated fields through private PostgREST and returns the DB id', async () => {
   const f = fixture({ ...valid, country: 'Test', product_slug: 'crew-fleece-8900-32', quantity_note: 'Sample request', source_page: '/contact', id: 'untrusted', created_at: 'untrusted', unknown: 'discard' });
   const response = await f.run();

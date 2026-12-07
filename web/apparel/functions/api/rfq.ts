@@ -1,5 +1,11 @@
 /** RFQ POST boundary; Pages uses private Supabase bindings; DB owns id/time, no PII logging. */
-type Context = { request: Request; env: { SUPABASE_URL: string; SUPABASE_SECRET_KEY: string; TURNSTILE_SECRET_KEY?: string; ASSETS?: { fetch(request: Request): Promise<Response> | Response } } };
+import { isRfqId, scheduleRfqNotification, type RfqEmailEnvironment } from '../../rfq-notification';
+
+type Context = {
+  request: Request;
+  env: RfqEmailEnvironment & { SUPABASE_SECRET_KEY: string; TURNSTILE_SECRET_KEY?: string; ASSETS?: { fetch(request: Request): Promise<Response> | Response } };
+  waitUntil?: (task: Promise<void>) => void;
+};
 export const RFQ_IP_LIMIT = 5;
 export const RFQ_WINDOW_SECONDS = 600;
 // ponytail: Cache API counters are per-colo and non-atomic; Turnstile remains the primary abuse barrier.
@@ -31,7 +37,8 @@ async function abuseCheck(request: Request, env: Context['env']): Promise<Respon
 const limits = { name: 101, company: 150, email: 254, message: 2000 } as const;
 const optionalLimits = { country: 80, product_slug: 120, quantity_note: 200, source_page: 300 } as const;
 const reply = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-export async function onRequestPost({ request, env }: Context): Promise<Response> {
+export async function onRequestPost(context: Context): Promise<Response> {
+  const { request, env } = context;
   const blocked = await abuseCheck(request, env);
   if (blocked) return blocked;
   let input: Record<string, unknown>;
@@ -98,7 +105,8 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     });
     if (response.status !== 201) throw Error('storage');
     const rows = await response.json();
-    if (!Array.isArray(rows) || rows.length !== 1 || typeof rows[0]?.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rows[0].id)) throw Error('receipt');
+    if (!Array.isArray(rows) || rows.length !== 1 || !isRfqId(rows[0]?.id)) throw Error('receipt');
+    scheduleRfqNotification(env, rows[0].id, context.waitUntil?.bind(context));
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
   }
   catch { return reply(503, { error: 'error.storage' }); }

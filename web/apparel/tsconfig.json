@@ -1,5 +1,5 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "src/**/*", "functions/**/*"],
+  "include": [".astro/types.d.ts", "src/**/*", "functions/**/*", "rfq-mailer.ts"],
   "exclude": ["dist"]
 }
