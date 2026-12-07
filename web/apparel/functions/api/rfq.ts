@@ -1,5 +1,5 @@
 /** RFQ POST boundary; Pages uses private Supabase bindings; DB owns id/time, no PII logging. */
-import { scheduleRfqNotification, type RfqEmailEnvironment } from '../../rfq-notification';
+import { isRfqId, scheduleRfqNotification, type RfqEmailEnvironment } from '../../rfq-notification';
 
 type Context = {
   request: Request;
@@ -105,7 +105,7 @@ export async function onRequestPost(context: Context): Promise<Response> {
     });
     if (response.status !== 201) throw Error('storage');
     const rows = await response.json();
-    if (!Array.isArray(rows) || rows.length !== 1 || typeof rows[0]?.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rows[0].id)) throw Error('receipt');
+    if (!Array.isArray(rows) || rows.length !== 1 || !isRfqId(rows[0]?.id)) throw Error('receipt');
     scheduleRfqNotification(env, rows[0].id, context.waitUntil?.bind(context));
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
   }

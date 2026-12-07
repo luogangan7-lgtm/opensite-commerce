@@ -1,0 +1,14 @@
+{
+  "name": "sourcyo-rfq-mailer",
+  "main": "rfq-mailer.ts",
+  "compatibility_date": "2026-11-30",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_email": [
+    {
+      "name": "RFQ_EMAIL",
+      "allowed_sender_addresses": ["inquiries@notify.sourcyowear.com"],
+      "allowed_destination_addresses": ["ops@example.invalid", "sales@example.invalid"]
+    }
+  ]
+}
