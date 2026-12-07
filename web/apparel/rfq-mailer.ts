@@ -11,10 +11,17 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method !== 'POST' || request.url !== rfqMailEndpoint) return new Response(null, { status: 404 });
     let inquiryId: string;
+    let text: string | undefined;
     try {
-      const input = await request.json() as { inquiryId?: unknown } | null;
-      if (!input || !isRfqId(input.inquiryId) || Object.keys(input).length !== 1) return new Response(null, { status: 400 });
+      const input = await request.json() as { inquiryId?: unknown; text?: unknown } | null;
+      if (!input || !isRfqId(input.inquiryId) || Object.keys(input).some(key => key !== 'inquiryId' && key !== 'text')) {
+        return new Response(null, { status: 400 });
+      }
+      if (input.text !== undefined && (typeof input.text !== 'string' || !input.text.trim() || input.text.length > 4096)) {
+        return new Response(null, { status: 400 });
+      }
       inquiryId = input.inquiryId;
+      text = input.text;
     } catch {
       return new Response(null, { status: 400 });
     }
@@ -26,12 +33,13 @@ export default {
     }
     const project = env.SUPABASE_PROJECT_REF;
     const dashboard = project && /^[a-z0-9]{20}$/.test(project) ? `\nhttps://supabase.com/dashboard/project/${project}/editor` : '';
+    const body = text === undefined ? `请在 Supabase 的 apparel_rfq 表中查看。${dashboard}` : `\n${text}`;
     const results = await Promise.allSettled(recipients.map(async to => {
       const { messageId } = await email.send({
         from: 'inquiries@notify.sourcyowear.com',
         to,
         subject: 'Sourcyo 新询盘',
-        text: `询盘编号：${inquiryId}\n请在 Supabase 的 apparel_rfq 表中查看。${dashboard}`,
+        text: `询盘编号：${inquiryId}\n${body}`,
       });
       if (!messageId?.trim()) throw Error('missing message ID');
       console.info('rfq_notification_accepted', { inquiryId, messageId });

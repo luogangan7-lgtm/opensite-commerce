@@ -9,7 +9,7 @@ export function isRfqId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
-export function scheduleRfqNotification(env: RfqEmailEnvironment, inquiryId: string, waitUntil?: (task: Promise<void>) => void) {
+export function scheduleRfqNotification(env: RfqEmailEnvironment, inquiryId: string, text: string, waitUntil?: (task: Promise<void>) => void) {
   const mailer = env.RFQ_MAILER;
   if (!mailer) return;
   if (!waitUntil) {
@@ -25,7 +25,7 @@ export function scheduleRfqNotification(env: RfqEmailEnvironment, inquiryId: str
         const response = await mailer.fetch(new Request(rfqMailEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inquiryId }),
+          body: JSON.stringify({ inquiryId, text }),
           redirect: 'manual',
           signal: AbortSignal.timeout(5000),
         }));
