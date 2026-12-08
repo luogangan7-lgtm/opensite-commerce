@@ -6,6 +6,13 @@ const enabled = !!process.env.PUBLIC_GA4_ID;
 async function commands(page: import('@playwright/test').Page) {
   return page.evaluate(() => Array.from((window as any).dataLayer || [], (row: any) => Array.from(row)));
 }
+async function addSyntheticChallengeToken(page: import('@playwright/test').Page) {
+  await page.locator('.cf-turnstile').evaluate(widget => {
+    widget.append(Object.assign(document.createElement('input'), {
+      type: 'hidden', name: 'cf-turnstile-response', value: 'synthetic-ci-token',
+    }));
+  });
+}
 test.beforeEach(async ({ page }) => {
   // Synthetic widget transport only; never contacts or provisions Cloudflare.
   await page.route('https://challenges.cloudflare.com/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
@@ -47,6 +54,7 @@ for (const choice of ['essential', 'all']) test(`RFQ success lead only when cons
   await page.locator('[name=email]').fill('private@example.invalid');
   await page.locator('[name=company]').fill('Private Company');
   await page.locator('[name=message]').fill('Private inquiry');
+  if (process.env.PUBLIC_TURNSTILE_SITE_KEY) await addSyntheticChallengeToken(page);
   // Observe the real successful submit before the normal redirect clears dataLayer.
   await page.evaluate(() => window.addEventListener('apparel:lead', () => { sessionStorage.setItem('leadCommands', JSON.stringify(Array.from((window as any).dataLayer || [], (row: any) => Array.from(row)))); }));
   await page.locator('#rfq-form button[type=submit]').click();
@@ -54,6 +62,31 @@ for (const choice of ['essential', 'all']) test(`RFQ success lead only when cons
   const recorded = await page.evaluate(() => JSON.parse(sessionStorage.getItem('leadCommands')!));
   expect(recorded.filter((row: any) => row[0] === 'event' && row[1] === 'generate_lead')).toHaveLength(enabled && choice === 'all' ? 1 : 0);
   expect(JSON.stringify(recorded)).not.toMatch(/private@|Private Name|Private Company|Private inquiry/);
+});
+if (process.env.PUBLIC_TURNSTILE_SITE_KEY) test('RFQ explains security verification before and after a rejected token', async ({ page }) => {
+  const sent: string[] = [];
+  await page.route('**/api/rfq', async route => {
+    sent.push(route.request().postDataJSON()['cf-turnstile-response'] ?? '');
+    await route.fulfill({ status: 403, json: { error: 'error.challenge' } });
+  });
+  await page.goto('/zh/contact/');
+  await page.locator('[data-cookie-choice="essential"]').click();
+  const form = page.locator('#rfq-form');
+  for (const [name, value] of Object.entries({ first_name: '测试', last_name: '名字', email: 'ci@example.invalid', company: 'Example', quantity_note: '棉质样衣', message: '第一行\n第二行' })) {
+    await form.locator(`[name="${name}"]`).fill(value);
+  }
+  const button = form.locator('button[type="submit"]');
+  await button.click();
+  const status = form.locator('.form-status');
+  await expect(status).toHaveText('请完成安全验证后重试。');
+  expect(sent).toEqual([]);
+  await addSyntheticChallengeToken(page);
+  await Promise.all([page.waitForResponse('**/api/rfq'), button.click()]);
+  await expect(status).toHaveText('请完成安全验证后重试。');
+  await expect(status).toBeFocused();
+  await expect(form.locator('textarea')).toHaveValue('第一行\n第二行');
+  await expect(button).toBeEnabled();
+  expect(sent).toEqual(['synthetic-ci-token']);
 });
 test('eight locales, RTL, touch targets and unobstructed submit', async ({ page }) => {
   await page.addInitScript(() => localStorage.removeItem('sourcyo-cookie-consent-v1'));
