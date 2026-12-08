@@ -73,6 +73,8 @@ for (const path of publishedPaths) {
         const t = dictionaries[expected.locale];
         const name = title.replace(/ \| Sourcyo Apparel$/, '');
         if (!description.includes(name)) throw Error(`Product name missing from description: ${pathname}`);
+        const colour = html.match(/<p\b[^>]*data-gallery-colour-label[^>]*>[^<]*? \/ ([^<]+)<\/p>/)?.[1];
+        if (!colour || !description.toLocaleLowerCase(expected.locale).includes(` · ${t.pdpShownColour}: ${colour} · `.toLocaleLowerCase(expected.locale))) throw Error(`Description differs from gallery colour: ${pathname}`);
         const table = html.match(/<table\b[^>]*data-size-table\b[^>]*>([\s\S]*?)<\/table>/)?.[1];
         if (table) {
           const sizes = [...table.matchAll(/<th scope="row"[^>]*><bdi[^>]*>([^<]+)<\/bdi><\/th>/g)].map(m => m[1]);
