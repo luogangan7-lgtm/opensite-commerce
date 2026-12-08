@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { dictionaries, locales } from '../src/i18n';
 import media from '../private-label-media.json' with { type: 'json' };
 
@@ -85,3 +86,11 @@ for (const locale of locales) {
     });
   }
 }
+
+test('Private Label text contrast and semantics', async ({page}) => {
+  await page.goto('/private-label/');
+  await page.locator('[data-cookie-choice=essential]').click();
+  await page.evaluate(() => document.fonts.ready);
+  const result = await new AxeBuilder({page}).include('.private-label').analyze();
+  expect(result.violations).toEqual([]);
+});

@@ -102,6 +102,7 @@ const number = (index: number) => String(index + 1).padStart(2, '0');
 </Shell>
 
 <style>
+  .private-label { --pl-number-ink: color-mix(in srgb, var(--sy-color-brand-terracotta) 86%, var(--sy-color-ink)); }
   .private-label p, .private-label figure { margin: 0; }
   .private-label section { border: 0; }
   .pl-wrap { --gutter: var(--sy-space-gutter-lg); width: min(calc(100% - 2 * var(--gutter)), calc(var(--sy-layout-desktop) - 2 * var(--sy-space-gutter-lg))); margin-inline: auto; }
@@ -134,12 +135,12 @@ const number = (index: number) => String(index + 1).padStart(2, '0');
   .pl-branding, .pl-workflow, .pl-quote { padding-block: clamp(2.75rem, 5.5vw, 5rem); }
   .pl-branding-grid, .pl-quote-grid { display: grid; grid-template-columns: minmax(0, 53fr) minmax(0, 47fr); gap: clamp(24px, 4vw, 56px); }
   .pl-drawing :global(svg) { display: block; direction: ltr; width: 100%; height: auto; }
-  .pl-drawing :global(text) { font-family: var(--sy-font-body); font-size: 16px; }
+  .pl-drawing :global(text) { fill: var(--pl-number-ink); font-family: var(--sy-font-body); font-size: 16px; }
   .pl-map figcaption { margin-block-start: 8px; color: var(--sy-color-muted); font-size: 14px; }
   .pl-list { list-style: none; padding: 0; margin: 0; }
   .pl-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 16px; padding-block: 12px; border-block-start: 1px solid var(--sy-color-hairline); }
   .pl-list p { margin-block-start: 3px; }
-  .pl-number { color: var(--sy-color-brand-terracotta); font-size: 14px; font-weight: var(--sy-weight-title); line-height: 1.5; }
+  .pl-number { color: var(--pl-number-ink); font-size: 14px; font-weight: var(--sy-weight-title); line-height: 1.5; }
   .private-label .pl-decoration { border-block-start: 1px solid var(--sy-color-hairline); padding-block-start: 16px; margin-block-start: 12px; }
   .pl-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
   .pl-text-link { display: inline-flex; align-items: center; min-block-size: 48px; font-weight: var(--sy-weight-title); }
