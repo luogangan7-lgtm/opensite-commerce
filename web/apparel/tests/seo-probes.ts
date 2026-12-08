@@ -1,23 +1,42 @@
-/** Mutate disposable real dist copies; wrong locale and invented fact must fail the output gate. */
+/** Mutate disposable real dist copies to verify the SEO output gate. */
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { publishedPaths } from '../seo/published';
+import { publishedProductPaths, seoOrigin } from '../seo/published';
 import { contentSecurityPolicy } from '../analytics/config.mjs';
 import { locales } from '../seo/contract';
-for (const name of ['locale', 'fact', 'placeholder']) {
+const productPath = publishedProductPaths[0];
+const legacyProduct = {
+  '@context': 'https://schema.org', '@type': 'Product',
+  identifier: productPath.split('/')[2], url: seoOrigin + productPath,
+};
+for (const name of ['locale', 'legacy-product', 'fake-offer', 'placeholder']) {
   const dir = mkdtempSync(join(tmpdir(), 'apparel-seo-'));
   try {
     cpSync('web/apparel/dist', dir, { recursive: true });
-    const file = join(dir, name === 'locale' ? 'index.html' : publishedPaths.find(p => p.startsWith('/products/'))!.slice(1) + 'index.html');
+    const file = join(dir, name === 'locale' ? 'index.html' : productPath.slice(1) + 'index.html');
     const html = readFileSync(file, 'utf8');
-    const changed = name === 'locale' ? html.replace('hreflang="zh-Hans"', 'hreflang="xx"') : name === 'placeholder' ? html.replace('</body>', '<p>TBD</p></body>') : html.replace('"@type":"Product"', '"@type":"Product","material":"invented cotton"');
+    let changed: string;
+    let expected: string;
+    if (name === 'locale') {
+      changed = html.replace('hreflang="zh-Hans"', 'hreflang="xx"');
+      expected = 'Wrong reciprocal alternates';
+    } else if (name === 'placeholder') {
+      changed = html.replace('</body>', '<p>TBD</p></body>');
+      expected = 'Product placeholder';
+    } else {
+      const data = name === 'legacy-product' ? legacyProduct : {
+        ...legacyProduct, name: 'Synthetic probe only',
+        offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+      };
+      changed = html.replace('</head>', `<script type="application/ld+json">${JSON.stringify(data)}</script></head>`);
+      expected = `Unexpected JSON-LD: ${productPath}`;
+    }
     if (html === changed) throw Error('Mutation did not apply');
     writeFileSync(file, changed);
     const result = Bun.spawnSync(['bun', 'web/apparel/tests/seo-output.ts'], { env: { ...process.env, APPAREL_DIST: dir } });
     if (result.exitCode === 0) throw Error(`Missed ${name}`);
     const error = result.stderr.toString();
-    const expected = name === 'locale' ? 'Wrong reciprocal alternates' : name === 'placeholder' ? 'Product placeholder' : 'Unsupported product fact';
     if (!error.includes(expected)) throw Error(error);
     console.log(`RED proven: ${name}; ${expected}`);
   } finally { rmSync(dir, { recursive: true, force: true }); }

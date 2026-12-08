@@ -27,8 +27,7 @@ const gaSource = analyticsScript(measurementId(import.meta.env.PUBLIC_GA4_ID));
 import { getRelativeLocaleUrl } from 'astro:i18n';
 import { pageLocale, pagePath, dictionaries, locales, languageNames } from '../i18n';
 import { isProduction } from '../../seo/mode';
-import { seoOrigin, publishedPaths } from '../../seo/published';
-import { page } from '../../seo/contract';
+import { seoOrigin, publishedProductPaths } from '../../seo/published';
 import { pageMetadata } from '../../seo/metadata';
 interface Props { title: string; lcpImage?: string; lcpMobile?: string }
 const { title, lcpImage, lcpMobile } = Astro.props;
@@ -37,7 +36,7 @@ const href = (route: string) => getRelativeLocaleUrl(locale, route);
 const closeMenu = t.menuClose;
 const arrow = locale === 'ar' ? '←' : '→';
 const origin = new URL(seoOrigin);
-const seo = publishedPaths.includes(path) ? page(seoOrigin, path, locale) : null;
+const ogType = publishedProductPaths.includes(path) ? 'product' : 'website';
 const canonical = new URL(getRelativeLocaleUrl(locale, path), origin).href;
 const metadata = pageMetadata(path, locale, title, lcpImage);
 const pageTitle = `${metadata.title} | Sourcyo Apparel`;
@@ -46,8 +45,7 @@ const pageTitle = `${metadata.title} | Sourcyo Apparel`;
 <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}><head><meta charset="UTF-8" /><link rel="icon" type="image/png" sizes="16x16" href="/brand/icon-16.png" /><link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png" /><link rel="apple-touch-icon" sizes="180x180" href="/brand/icon-180.png" /><link rel="manifest" href="/brand/site.webmanifest" /><meta name="viewport" content="width=device-width, initial-scale=1" />{!isProduction && <meta name="robots" content="noindex" />}<title>{pageTitle}</title><meta name="description" content={metadata.description} />
 {lcpImage && <link rel="preload" as="image" href={lcpImage} media={lcpMobile ? '(min-width: 768px)' : undefined} fetchpriority="high" />}
 {lcpMobile && <link rel="preload" as="image" href={lcpMobile} media="(max-width: 767px)" fetchpriority="high" />}
-<link rel="canonical" href={canonical} /><meta property="og:title" content={pageTitle} /><meta property="og:description" content={metadata.description} />{metadata.image && <meta property="og:image" content={new URL(metadata.image, origin).href} />}<meta property="og:type" content={seo?.structuredData ? 'product' : 'website'} /><meta property="og:url" content={canonical} /><meta property="og:site_name" content="Sourcyo Apparel" />
-{seo?.structuredData && <script type="application/ld+json" set:html={JSON.stringify(seo.structuredData)} />}
+<link rel="canonical" href={canonical} /><meta property="og:title" content={pageTitle} /><meta property="og:description" content={metadata.description} />{metadata.image && <meta property="og:image" content={new URL(metadata.image, origin).href} />}<meta property="og:type" content={ogType} /><meta property="og:url" content={canonical} /><meta property="og:site_name" content="Sourcyo Apparel" />
 {locales.map(lang => <link rel="alternate" hreflang={lang === 'zh' ? 'zh-Hans' : lang} href={new URL(getRelativeLocaleUrl(lang, path), origin)} />)}<link rel="alternate" hreflang="x-default" href={new URL(getRelativeLocaleUrl('en', path), origin)} />{gaSource && <script is:inline set:html={gaSource} />}</head>
 <body><a class="skip" href="#content">{t.skip}</a>
 <header class:list={{ 'header-over-image': path === '/' }}><div class="wrap header-inner"><a class="brand" href={href('/')} aria-label={t.brandName}><BrandLogo variant={path === '/' ? 'reverse' : 'primary'} /></a><nav aria-label={t.mainNav}><a href={href('/')}>{t.shellHome}</a><a href={href('/collections/')}>{t.shellCollections}</a><a href={href('/oem-odm/')}>{t.navOem}</a><details class="about-navigation"><summary>{t.shellAboutGroup}<span class="nav-caret" aria-hidden="true"></span></summary><div class="about-dropdown"><a href={href('/about-us/')} aria-current={path === '/about-us/' ? 'page' : undefined}>{t.shellAboutUs}</a><a href={href('/about/')} aria-current={path === '/about/' ? 'page' : undefined}>{t.shellFactory}</a></div></details><a href={href('/contact/')}>{t.shellContact}</a></nav><a class="button" href={href('/contact/')}>{t.shellRequest} <span aria-hidden="true">{arrow}</span></a>
