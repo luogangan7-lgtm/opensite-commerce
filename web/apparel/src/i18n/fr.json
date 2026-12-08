@@ -752,5 +752,19 @@
   "pdpFinishOnRequest": "Teinture personnalisée sur demande",
   "pdpSwipe": "Balayez pour voir toutes les mesures",
   "about.factory-caption": "Usine",
-  "legalContents": "Sur cette page"
+  "legalContents": "Sur cette page",
+  "seo.home.title": "Vêtements en gros et sous votre marque",
+  "seo.home.description": "Achetez des t-shirts et des sweats en gros. Choisissez un modèle du catalogue, ajoutez votre étiquette ou envoyez votre dessin pour une fabrication sur mesure.",
+  "seo.catalog.title": "Catalogue de vêtements en gros",
+  "seo.catalog.description": "Parcourez les t-shirts, les sweats et les ensembles. Filtrez par type de vêtement, couleur ou coupe pour préparer votre commande en gros.",
+  "seo.zip.title": "Sweats à capuche zippés et vestes en gros",
+  "seo.zip.description": "Comparez les sweats à capuche zippés et les vestes à col montant par modèle et par couleur. Choisissez une pièce pour demander un échantillon ou un devis en gros.",
+  "seo.fleece.title": "Sweats à capuche en molleton de coton en gros",
+  "seo.fleece.description": "Comparez les modèles et les couleurs de sweats à capuche à enfiler en molleton de coton. Consultez le guide des tailles du modèle et demandez un échantillon.",
+  "seo.oem.title": "Fabrication de vêtements sur mesure (OEM/ODM)",
+  "seo.oem.description": "Envoyez un modèle de référence, un croquis ou un dossier technique. Découvrez les options de marquage et les étapes de validation de l’échantillon avant la fabrication en série.",
+  "seo.about.title": "Notre usine de vêtements et notre stand de gros à Guangzhou",
+  "seo.about.description": "Découvrez les vêtements fabriqués par Sourcyo à Guangzhou, le stand de gros où voir les échantillons et les modalités de visite de l’usine.",
+  "seo.product.chart": "Guide des tailles : {sizes}",
+  "seo.product.inquiry": "Demandez un échantillon ou un devis pour une commande en gros de ce modèle."
 }

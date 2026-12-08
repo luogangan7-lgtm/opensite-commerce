@@ -752,5 +752,19 @@
   "pdpFinishOnRequest": "Custom dyeing on request",
   "pdpSwipe": "Swipe to see all measurements",
   "about.factory-caption": "Factory",
-  "legalContents": "On this page"
+  "legalContents": "On this page",
+  "seo.home.title": "Wholesale Clothing & Private Label",
+  "seo.home.description": "Source ready-made T-shirts, hoodies and sweatshirts for wholesale. Browse the collection, add your own label or send a design for custom production.",
+  "seo.catalog.title": "Wholesale Clothing Catalog",
+  "seo.catalog.description": "Browse T-shirts, hoodies, sweatshirts and matching sets. Filter by garment type, colour or fit to find styles for your wholesale order.",
+  "seo.zip.title": "Wholesale Zip-Up Hoodies & Jackets",
+  "seo.zip.description": "Compare zip-up hoodies and stand-collar jackets by style and colour. Choose a style to request a sample or wholesale quote.",
+  "seo.fleece.title": "Wholesale Cotton Fleece Hoodies",
+  "seo.fleece.description": "Compare cotton fleece pullover hoodies by style and colour. Open a style to check its size chart and request a sample.",
+  "seo.oem.title": "Custom Clothing Manufacturing (OEM/ODM)",
+  "seo.oem.description": "Send a reference, sketch or tech pack for custom clothing. Explore decoration options and see how sample approval fits into bulk production.",
+  "seo.about.title": "Our Guangzhou Clothing Factory & Wholesale Stall",
+  "seo.about.description": "Meet the Sourcyo team in Guangzhou. Learn what the factory makes, where to see samples at the wholesale stall and how to arrange a factory visit.",
+  "seo.product.chart": "Size chart: {sizes}",
+  "seo.product.inquiry": "Request a sample or a wholesale quote for this style."
 }

@@ -752,5 +752,19 @@
   "pdpFinishOnRequest": "Tingimento personalizado sob consulta",
   "pdpSwipe": "Deslize para ver todas as medidas",
   "about.factory-caption": "Fábrica",
-  "legalContents": "Nesta página"
+  "legalContents": "Nesta página",
+  "seo.home.title": "Roupas no atacado e marca própria",
+  "seo.home.description": "Compre camisetas e moletons no atacado. Escolha peças prontas, acrescente a etiqueta da sua marca ou envie um desenho para produção personalizada.",
+  "seo.catalog.title": "Catálogo de roupas no atacado",
+  "seo.catalog.description": "Explore camisetas, moletons e conjuntos. Filtre por tipo de peça, cor ou modelagem para escolher os modelos do seu pedido no atacado.",
+  "seo.zip.title": "Moletons com zíper e jaquetas no atacado",
+  "seo.zip.description": "Compare moletons com capuz e zíper e jaquetas de gola alta por modelo e cor. Escolha uma peça e solicite uma amostra ou cotação no atacado.",
+  "seo.fleece.title": "Moletons de algodão com capuz no atacado",
+  "seo.fleece.description": "Compare modelos e cores de moletons fechados de algodão com capuz e interior felpado. Consulte a tabela de medidas de cada modelo e solicite uma amostra.",
+  "seo.oem.title": "Fabricação de roupas personalizadas (OEM/ODM)",
+  "seo.oem.description": "Envie uma referência, um desenho ou uma ficha técnica. Conheça as opções de personalização e veja como a amostra é aprovada antes da produção em série.",
+  "seo.about.title": "Nossa fábrica de roupas e nosso ponto de atacado em Guangzhou",
+  "seo.about.description": "Conheça as roupas que a Sourcyo fabrica em Guangzhou, saiba onde ver amostras no ponto de atacado e como agendar uma visita à fábrica.",
+  "seo.product.chart": "Tabela de tamanhos: {sizes}",
+  "seo.product.inquiry": "Solicite uma amostra ou cotação no atacado para este modelo."
 }

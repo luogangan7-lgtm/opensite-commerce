@@ -752,5 +752,19 @@
   "pdpFinishOnRequest": "Individuelle Färbung auf Anfrage",
   "pdpSwipe": "Wischen, um alle Maße zu sehen",
   "about.factory-caption": "Fabrik",
-  "legalContents": "Auf dieser Seite"
+  "legalContents": "Auf dieser Seite",
+  "seo.home.title": "Bekleidung im Großhandel und für Eigenmarken",
+  "seo.home.description": "Beziehen Sie T-Shirts, Hoodies und Sweatshirts im Großhandel. Wählen Sie fertige Modelle, ergänzen Sie Ihr eigenes Label oder lassen Sie Ihren Entwurf fertigen.",
+  "seo.catalog.title": "Großhandelskatalog für Bekleidung",
+  "seo.catalog.description": "Entdecken Sie T-Shirts, Hoodies, Sweatshirts und Sets. Filtern Sie nach Kleidungsart, Farbe oder Passform und wählen Sie Modelle für Ihre Großhandelsbestellung.",
+  "seo.zip.title": "Zip-Hoodies und Jacken im Großhandel",
+  "seo.zip.description": "Vergleichen Sie Kapuzenjacken mit Reißverschluss und Jacken mit Stehkragen nach Modell und Farbe. Fragen Sie für Ihr Wunschmodell ein Muster oder ein Großhandelsangebot an.",
+  "seo.fleece.title": "Baumwollfleece-Hoodies im Großhandel",
+  "seo.fleece.description": "Vergleichen Sie Schlupfhoodies aus Baumwollfleece nach Modell und Farbe. Auf der Produktseite finden Sie die Größentabelle und können ein Muster anfragen.",
+  "seo.oem.title": "Bekleidungsfertigung nach Entwurf (OEM/ODM)",
+  "seo.oem.description": "Senden Sie ein Referenzmodell, eine Skizze oder ein Tech Pack. Entdecken Sie Veredelungsverfahren und erfahren Sie, wie die Musterfreigabe vor der Serienfertigung abläuft.",
+  "seo.about.title": "Unsere Bekleidungsfabrik und unser Großhandelsstand in Guangzhou",
+  "seo.about.description": "Erfahren Sie, welche Kleidung Sourcyo in Guangzhou fertigt, wo Sie am Großhandelsstand Muster ansehen können und wie Sie einen Werksbesuch vereinbaren.",
+  "seo.product.chart": "Größentabelle: {sizes}",
+  "seo.product.inquiry": "Fordern Sie für dieses Modell ein Muster oder ein Großhandelsangebot an."
 }

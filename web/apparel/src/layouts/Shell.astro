@@ -29,6 +29,7 @@ import { pageLocale, pagePath, dictionaries, locales, languageNames } from '../i
 import { isProduction } from '../../seo/mode';
 import { seoOrigin, publishedPaths } from '../../seo/published';
 import { page } from '../../seo/contract';
+import { pageMetadata } from '../../seo/metadata';
 interface Props { title: string; lcpImage?: string; lcpMobile?: string }
 const { title, lcpImage, lcpMobile } = Astro.props;
 const locale = pageLocale(Astro.url), t = dictionaries[locale], path = pagePath(Astro.url);
@@ -38,12 +39,14 @@ const arrow = locale === 'ar' ? '←' : '→';
 const origin = new URL(seoOrigin);
 const seo = publishedPaths.includes(path) ? page(seoOrigin, path, locale) : null;
 const canonical = new URL(getRelativeLocaleUrl(locale, path), origin).href;
+const metadata = pageMetadata(path, locale, title, lcpImage);
+const pageTitle = `${metadata.title} | Sourcyo Apparel`;
 ---
 <!doctype html>
-<html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}><head><meta charset="UTF-8" /><link rel="icon" type="image/png" sizes="16x16" href="/brand/icon-16.png" /><link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png" /><link rel="apple-touch-icon" sizes="180x180" href="/brand/icon-180.png" /><link rel="manifest" href="/brand/site.webmanifest" /><meta name="viewport" content="width=device-width, initial-scale=1" />{!isProduction && <meta name="robots" content="noindex" />}<title>{title} | Sourcyo Apparel</title><meta name="description" content={t.heroText} />
+<html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}><head><meta charset="UTF-8" /><link rel="icon" type="image/png" sizes="16x16" href="/brand/icon-16.png" /><link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png" /><link rel="apple-touch-icon" sizes="180x180" href="/brand/icon-180.png" /><link rel="manifest" href="/brand/site.webmanifest" /><meta name="viewport" content="width=device-width, initial-scale=1" />{!isProduction && <meta name="robots" content="noindex" />}<title>{pageTitle}</title><meta name="description" content={metadata.description} />
 {lcpImage && <link rel="preload" as="image" href={lcpImage} media={lcpMobile ? '(min-width: 768px)' : undefined} fetchpriority="high" />}
 {lcpMobile && <link rel="preload" as="image" href={lcpMobile} media="(max-width: 767px)" fetchpriority="high" />}
-<link rel="canonical" href={canonical} /><meta property="og:title" content={`${title} | Sourcyo Apparel`} /><meta property="og:description" content={t.heroText} /><meta property="og:type" content={seo?.structuredData ? 'product' : 'website'} /><meta property="og:url" content={canonical} /><meta property="og:site_name" content="Sourcyo Apparel" />
+<link rel="canonical" href={canonical} /><meta property="og:title" content={pageTitle} /><meta property="og:description" content={metadata.description} />{metadata.image && <meta property="og:image" content={new URL(metadata.image, origin).href} />}<meta property="og:type" content={seo?.structuredData ? 'product' : 'website'} /><meta property="og:url" content={canonical} /><meta property="og:site_name" content="Sourcyo Apparel" />
 {seo?.structuredData && <script type="application/ld+json" set:html={JSON.stringify(seo.structuredData)} />}
 {locales.map(lang => <link rel="alternate" hreflang={lang === 'zh' ? 'zh-Hans' : lang} href={new URL(getRelativeLocaleUrl(lang, path), origin)} />)}<link rel="alternate" hreflang="x-default" href={new URL(getRelativeLocaleUrl('en', path), origin)} />{gaSource && <script is:inline set:html={gaSource} />}</head>
 <body><a class="skip" href="#content">{t.skip}</a>
