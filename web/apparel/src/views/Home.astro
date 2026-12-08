@@ -37,7 +37,7 @@ const image = (slug: string, file?: string) => {
 <HomeHero />
 <section class="home-section home-tiles"><div class="home-heading"><p class="home-eyebrow">{bm('ways-kicker')}</p><h2>{bm('ways-title')}</h2><p class="home-lead">{bm('ways-body')}</p></div>
 <div class="home-models">
-{['wholesale', 'private', 'custom'].map(model => <article class="home-model" data-home-model={model}><div class="model-copy"><h3>{bm(`${model}-title`)}</h3><div class="model-description"><p>{bm(`${model}-benefit`)}</p><p>{bm(`${model}-get`)}</p></div><a class="button" href={model === 'custom' ? href('/oem-odm/') : href('/collections/') + (model === 'private' ? '?intent=private-label' : '')}>{bm(`${model}-cta`)} <span aria-hidden="true">{locale === 'ar' ? '←' : '→'}</span></a></div></article>)}
+{['wholesale', 'private', 'custom'].map(model => <article class="home-model" data-home-model={model}><div class="model-copy"><h3>{bm(`${model}-title`)}</h3><div class="model-description"><p>{bm(`${model}-benefit`)}</p><p>{bm(`${model}-get`)}</p></div><a class="button" href={model === 'custom' ? href('/oem-odm/') : href(model === 'private' ? '/private-label/' : '/collections/')}>{bm(`${model}-cta`)} <span aria-hidden="true">{locale === 'ar' ? '←' : '→'}</span></a></div></article>)}
 </div></section>
 <section class="home-section home-categories"><div class="home-heading"><p class="home-eyebrow">{c('categories', 0)}</p><h2>{c('categories', 1)}</h2><p class="home-lead">{bm('category-body')}</p></div>
 <ul class="home-category-grid" data-home-categories>{categories.map(([slug, category, n, file]) => {

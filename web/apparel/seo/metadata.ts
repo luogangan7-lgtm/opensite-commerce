@@ -1,3 +1,4 @@
+import privateLabelMedia from '../private-label-media.json';
 import homeMedia from '../home-media.json';
 import aboutMedia from '../about-media.json';
 import { digitalAlt } from '../src/data/imagery';
@@ -9,6 +10,7 @@ const landings: Record<string, [Key, Key, string?]> = {
   '/collections/': ['seo.catalog.title', 'seo.catalog.description'],
   '/collections/zip-ups-jackets/': ['seo.zip.title', 'seo.zip.description'],
   '/collections/cotton430-hoodie/': ['seo.fleece.title', 'seo.fleece.description'],
+  '/private-label/': ['seo.privateLabel.title', 'privateLabel.intro', privateLabelMedia.front.src],
   '/oem-odm/': ['seo.oem.title', 'seo.oem.description', aboutMedia.find(m => m.id === 'factory-floor')?.src],
   '/about-us/': ['seo.about.title', 'seo.about.description', aboutMedia.find(m => m.id === 'factory-portrait')?.src],
 };

@@ -5,7 +5,7 @@ import { seoOrigin } from '../seo/published';
 import { products, categories } from '../src/data/catalog';
 const root = process.env.APPAREL_DIST || 'web/apparel/dist';
 const languages = ['en','zh','es','fr','de','pt','ru','ar'];
-const routes = ['', 'about', 'contact', 'collections', 'oem-odm', 'sampling', 'shipping', 'privacy', 'terms', '404', ...Object.keys(categories).map(c => `collections/${c}`), ...products.map(p => `products/${p.slug}`)];
+const routes = ['', 'about', 'contact', 'collections', 'private-label', 'oem-odm', 'sampling', 'shipping', 'privacy', 'terms', '404', ...Object.keys(categories).map(c => `collections/${c}`), ...products.map(p => `products/${p.slug}`)];
 let checked = 0;
 for (const locale of languages) for (const route of routes) {
   const prefix = locale === 'en' ? '' : locale;

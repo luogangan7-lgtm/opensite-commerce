@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, rmSync, copyFileSync } from 'nod
 import { join } from 'node:path';
 import { packagingGate } from '../packaging-gate';
 import { activeSlotInput } from '../image-plan';
+import privateLabelMedia from '../private-label-media.json';
 import digital from '../digital-sources.json';
 import details from '../detail-sources.json';
 import { productText } from '../src/i18n';
@@ -16,6 +17,11 @@ test('unknown images, missing static assets, wrong localized alt and retired PDP
  const write=(html:string)=>writeFileSync(file,html);
  try {
   mkdirSync(join(dir,'fr/products/fixture'),{recursive:true}); mkdirSync(join(dir,'brand'));
+  mkdirSync(join(dir,'img/private-label'),{recursive:true});
+  for (const {src} of Object.values(privateLabelMedia)) copyFileSync(`web/apparel/public${src}`, join(dir,src));
+  writeFileSync(join(dir, privateLabelMedia.fabricPhone.src), 'wrong derivative');
+  expect(() => packagingGate(dir)).toThrow(/Private Label delivery/);
+  copyFileSync(`web/apparel/public${privateLabelMedia.fabricPhone.src}`, join(dir, privateLabelMedia.fabricPhone.src));
   write(good); expect(()=>packagingGate(dir)).toThrow(/static asset/);
   copyFileSync('web/apparel/public/brand/primary.svg',join(dir,'brand/primary.svg'));
   expect(()=>packagingGate(dir)).not.toThrow();

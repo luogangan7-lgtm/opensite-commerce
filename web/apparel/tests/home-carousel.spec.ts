@@ -78,7 +78,7 @@ for (const locale of ['en','zh','es','fr','de','pt','ru','ar']) test(`HOME-BM mo
  const models=page.locator('[data-home-model]');
  await expect(models).toHaveCount(3);
  expect(await models.evaluateAll(rows=>rows.map(row=>row.getAttribute('data-home-model')))).toEqual(['wholesale','private','custom']);
- for (const [i,route] of ['/collections/','/collections/?intent=private-label','/oem-odm/'].entries()) await expect(models.nth(i).locator('a')).toHaveAttribute('href',prefix+route);
+ for (const [i,route] of ['/collections/','/private-label/','/oem-odm/'].entries()) await expect(models.nth(i).locator('a')).toHaveAttribute('href',prefix+route);
  const sections=await page.locator('main > section').evaluateAll(rows=>rows.map(row=>[...row.classList].find(c=>/^home-(hero|tiles|categories|products|band|process|fabric|terms|closing)$/.test(c))));
  expect(sections).toEqual(['home-hero','home-tiles','home-categories','home-products','home-band','home-process','home-fabric','home-terms','home-closing']);
  const carousel=page.locator(hero);
@@ -86,11 +86,13 @@ for (const locale of ['en','zh','es','fr','de','pt','ru','ar']) test(`HOME-BM mo
  const ctaBox=await carousel.locator('[data-hero-cta]').boundingBox(), dotsBox=await carousel.locator('.hero-dots').boundingBox();
  expect(ctaBox!.y+ctaBox!.height).toBeLessThanOrEqual(dotsBox!.y);
  await carousel.locator('[data-slide-to="1"]').click();
- await expect(carousel.locator('[data-hero-cta]')).toHaveAttribute('href',prefix+'/collections/?intent=private-label');
+ await expect(carousel.locator('[data-hero-cta]')).toHaveAttribute('href',prefix+'/private-label/');
  await carousel.locator('[data-slide-to="2"]').click();
  await expect(carousel.locator('[data-hero-cta]')).toHaveAttribute('href',prefix+'/oem-odm/');
  const privateNote=(await models.nth(1).locator('h3').innerText()).replace(/^02 · /,'');
  await models.nth(1).locator('a').click();
+ await expect(page).toHaveURL(prefix+'/private-label/');
+ await page.locator('[data-pl-action=browse]').click();
  await expect(page).toHaveURL(new RegExp(`${prefix}/collections/\\?intent=private-label$`));
  const product=page.locator('.shop-photo > a').first();
  await expect(product).toHaveAttribute('href',/intent=private-label/);

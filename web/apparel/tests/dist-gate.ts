@@ -5,6 +5,7 @@ import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import frozen from '../design/collection-frozen.json';
 import digital from '../digital-sources.json';
+import privateLabelMedia from '../private-label-media.json';
 import homeMedia from '../home-media.json';
 import aboutMedia from '../about-media.json';
 import contactMedia from '../contact-media.json';
@@ -31,6 +32,7 @@ for (const master of digital) {
 }
 // Frozen Home media: SHA-bound masters ship only their exact 1024/640 derivatives.
 for (const master of [...homeMedia, ...aboutMedia, ...contactMedia, ...serviceMedia]) for (const delivery of digitalDelivery(master)) images.add(delivery.src);
+for (const media of Object.values(privateLabelMedia)) images.add(media.src);
 for (const asset of frozen.assets) for (const file of asset.derivatives) images.add(file.src);
 
 // Dictionary-backed slot references only; source review stays deploy-only.

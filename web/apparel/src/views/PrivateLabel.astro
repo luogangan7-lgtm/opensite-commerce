@@ -1,0 +1,199 @@
+---
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import Shell from '../layouts/Shell.astro';
+import { dictionaries, pageLocale, type Key } from '../i18n';
+import media from '../../private-label-media.json';
+import placementArt from './branding-placement.svg?raw';
+
+const locale = pageLocale(Astro.url), dictionary = dictionaries[locale];
+const t = (key: string) => dictionary[`privateLabel.${key}` as Key];
+const href = (path: string) => getRelativeLocaleUrl(locale, path);
+const parts = (key: string) => t(key).split(/(7208|58065|OEM\/ODM)/);
+const placements = ['neck', 'care', 'tag', 'packaging'];
+const steps = ['choose', 'share', 'review'];
+const number = (index: number) => String(index + 1).padStart(2, '0');
+---
+<Shell title={dictionary['seo.privateLabel.title']} lcpImage={media.front.src}>
+  <div class="private-label">
+    <section class="pl-opening">
+      <div class="pl-wrap pl-intro">
+        <h1>{t('headline')}</h1>
+        <div class="pl-summary">
+          <p>{t('intro')}</p>
+          <a class="button pl-rfq" data-pl-action="rfq" href={href('/contact/') + '?intent=private-label#rfq-form'}>{t('rfq')}</a>
+          <a class="button secondary pl-browse" data-pl-action="browse" href={href('/collections/') + '?intent=private-label'}>{t('browse')}</a>
+        </div>
+
+        <div class="pl-plates" aria-describedby="pl-disclosure">
+          <figure class="pl-front">
+            <img src={media.front.src} width={media.front.w} height={media.front.h} alt={t('front')} fetchpriority="high" />
+            <figcaption>{parts('front').map((part, i) => i % 2 ? <bdi>{part}</bdi> : part)}</figcaption>
+          </figure>
+          <figure class="pl-details">
+            <div class="pl-detail-images">
+              <img class="pl-collar" src={media.collar.src} width={media.collar.w} height={media.collar.h} alt={t('details')} />
+              <picture>
+                <source media="(max-width: 650px)" srcset={media.fabricPhone.src} width={media.fabricPhone.w} height={media.fabricPhone.h} />
+                <img src={media.fabric.src} width={media.fabric.w} height={media.fabric.h} alt={t('fabric')} />
+              </picture>
+            </div>
+            <figcaption>
+              <span class="pl-wide-caption">{parts('details').map((part, i) => i % 2 ? <bdi>{part}</bdi> : part)}</span>
+              <span class="pl-phone-caption">{parts('fabric').map((part, i) => i % 2 ? <bdi>{part}</bdi> : part)}</span>
+            </figcaption>
+          </figure>
+          <figure class="pl-hoodie">
+            <img src={media.hoodie.src} width={media.hoodie.w} height={media.hoodie.h} alt={t('hoodie')} />
+            <figcaption>
+              <span class="pl-wide-caption">{parts('hoodie').map((part, i) => i % 2 ? <bdi>{part}</bdi> : part)}</span>
+              <span class="pl-phone-caption">{parts('hoodie-short').map((part, i) => i % 2 ? <bdi>{part}</bdi> : part)}</span>
+            </figcaption>
+          </figure>
+        </div>
+        <p class="pl-disclosure" id="pl-disclosure">{parts('disclosure').map((part, i) => i % 2 ? <bdi>{part}</bdi> : part)}</p>
+      </div>
+    </section>
+
+    <section class="pl-branding" aria-labelledby="pl-branding">
+      <div class="pl-wrap">
+        <h2 id="pl-branding">{t('branding')}</h2>
+        <div class="pl-branding-grid">
+          <figure class="pl-map">
+            <div class="pl-drawing" aria-hidden="true" set:html={placementArt} />
+            <figcaption>{t('guide')}</figcaption>
+          </figure>
+          <div>
+            <ol class="pl-list" role="list">
+              {placements.map((item, i) => <li>
+                <bdi class="pl-number">{number(i)}</bdi>
+                <div><h3>{t(item)}</h3><p>{t(item + '-text')}</p></div>
+              </li>)}
+            </ol>
+            <p class="pl-decoration">{t('decoration')}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pl-workflow" aria-labelledby="pl-workflow">
+      <div class="pl-wrap">
+        <h2 id="pl-workflow">{t('workflow')}</h2>
+        <ol class="pl-list pl-steps" role="list">
+          {steps.map((step, i) => <li>
+            <bdi class="pl-number" aria-hidden="true">{number(i)}</bdi>
+            <div><h3>{t(step)}</h3><p>{t(step + '-text')}</p></div>
+          </li>)}
+        </ol>
+        <a class="pl-text-link" data-pl-action="sampling" href={href('/sampling/')}>{t('sampling')}</a>
+      </div>
+    </section>
+
+    <section class="pl-quote" aria-labelledby="pl-quote">
+      <div class="pl-wrap pl-quote-grid">
+        <h2 id="pl-quote">{t('quote')}</h2>
+        <div class="pl-custom">
+          <p>{t('quote-text')}</p>
+          <p>{t('custom')}</p>
+          <a class="pl-text-link" data-pl-action="oem" href={href('/oem-odm/')}><span>{parts('oem').map((part, i) => i % 2 ? <bdi>{part}</bdi> : part)}</span></a>
+        </div>
+      </div>
+    </section>
+  </div>
+</Shell>
+
+<style>
+  .private-label p, .private-label figure { margin: 0; }
+  .private-label section { border: 0; }
+  .pl-wrap { --gutter: var(--sy-space-gutter-lg); width: min(calc(100% - 2 * var(--gutter)), calc(var(--sy-layout-desktop) - 2 * var(--sy-space-gutter-lg))); margin-inline: auto; }
+  .pl-opening { padding-block: 32px 56px; }
+  .pl-intro { display: grid; align-items: start; }
+  h1, h2, h3 { margin: 0; font-weight: var(--sy-weight-body); }
+  :is(h1, h2, h3):lang(ar) { font-weight: var(--sy-weight-heading-ar); }
+  h1 { font-size: min(5.3vw, 76px); line-height: 1.04; white-space: pre-line; text-wrap: wrap; }
+  h1:lang(en) { font-size: min(6.12vw, 88px); }
+  h1:lang(es) { font-size: min(4.31vw, 62px); }
+  h1:lang(zh), h1:lang(ar) { font-size: min(5vw, 72px); }
+  h1:lang(ar) { line-height: 1.24; }
+  h2 { font-size: 56px; line-height: 1.08; margin-block-end: 28px; text-wrap: wrap; }
+  h3 { font-size: 24px; line-height: 1.25; }
+  .pl-summary p { font-size: 18px; line-height: 1.45; max-inline-size: 475px; }
+  .pl-rfq, .pl-browse { margin-block-start: 14px; }
+  .private-label .button { border-radius: var(--sy-radius-pill); min-block-size: 51px; padding-inline: 24px; text-align: center; }
+  .pl-plates { display: grid; grid-template-columns: minmax(0, 432fr) minmax(0, 338fr) minmax(0, 542fr); gap: 16px; margin-block-start: 25px; align-items: start; }
+  .pl-plates img { border-radius: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pl-plates figure > img, .pl-detail-images { height: clamp(328px, 35.28vw, 508px); }
+  .pl-detail-images { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pl-details picture { min-height: 0; }
+  .pl-hoodie img { object-fit: contain; background: var(--sy-color-surface-alt); }
+  .pl-plates figcaption { margin-block-start: 7px; font-weight: var(--sy-weight-title); font-size: 15px; line-height: 1.37; }
+  .pl-phone-caption { display: none; }
+  .private-label .pl-disclosure { margin-block-start: 12px; max-inline-size: none; color: var(--sy-color-muted); font-size: 14px; line-height: 1.45; }
+
+  .pl-branding { background: var(--sy-color-surface-alt); }
+  .pl-quote { background: var(--sy-color-inverse); color: var(--sy-color-on-inverse); }
+  .pl-branding, .pl-workflow, .pl-quote { padding-block: clamp(2.75rem, 5.5vw, 5rem); }
+  .pl-branding-grid, .pl-quote-grid { display: grid; grid-template-columns: minmax(0, 53fr) minmax(0, 47fr); gap: clamp(24px, 4vw, 56px); }
+  .pl-drawing :global(svg) { display: block; direction: ltr; width: 100%; height: auto; }
+  .pl-drawing :global(text) { font-family: var(--sy-font-body); font-size: 16px; }
+  .pl-map figcaption { margin-block-start: 8px; color: var(--sy-color-muted); font-size: 14px; }
+  .pl-list { list-style: none; padding: 0; margin: 0; }
+  .pl-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 16px; padding-block: 12px; border-block-start: 1px solid var(--sy-color-hairline); }
+  .pl-list p { margin-block-start: 3px; }
+  .pl-number { color: var(--sy-color-brand-terracotta); font-size: 14px; font-weight: var(--sy-weight-title); line-height: 1.5; }
+  .private-label .pl-decoration { border-block-start: 1px solid var(--sy-color-hairline); padding-block-start: 16px; margin-block-start: 12px; }
+  .pl-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+  .pl-text-link { display: inline-flex; align-items: center; min-block-size: 48px; font-weight: var(--sy-weight-title); }
+  .pl-workflow .pl-text-link { margin-block-start: 12px; color: var(--sy-color-accent); }
+  .pl-quote h2 { margin: 0; }
+  .pl-custom p + p { margin-block-start: 10px; }
+  .pl-custom .pl-text-link:hover { color: var(--sy-color-on-inverse-muted); }
+  .pl-custom .pl-text-link:focus-visible { outline-color: var(--sy-color-on-inverse); }
+
+  @media (651px <= width <= 1100px) {
+    .pl-wrap { --gutter: var(--sy-space-gutter-md); }
+    .pl-plates { grid-template-columns: minmax(0, 270fr) minmax(0, 176fr) minmax(0, 234fr); gap: 12px; }
+    .pl-detail-images { gap: 12px; }
+    .pl-opening h1 { font-size: 56px; }
+    .pl-opening h1:lang(ar) { font-size: 48px; }
+    .pl-summary p { max-inline-size: none; margin-block-start: 12px; }
+    .pl-steps { gap: 16px; }
+    .pl-quote-grid { grid-template-columns: minmax(0, 304fr) minmax(0, 376fr); gap: 24px; }
+    .pl-drawing :global(text) { font-size: 26px; }
+  }
+  @media (min-width: 651px) {
+    .pl-summary { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; }
+    .pl-summary p { flex-basis: 100%; }
+  }
+  @media (min-width: 1101px) {
+    .pl-intro { grid-template-columns: minmax(0, 752fr) minmax(0, 552fr); column-gap: 40px; align-items: center; }
+    .pl-plates, .pl-disclosure { grid-column: 1 / -1; }
+  }
+  @media (max-width: 650px) {
+    .pl-wrap { --gutter: var(--sy-space-gutter-mobile); }
+    .pl-opening { padding-block: 22px 36px; }
+    .pl-opening:lang(es), .pl-opening:lang(de) { padding-block-start: 16px; }
+    .pl-opening h1 { font-size: clamp(30px, 10.25vw, 40px); line-height: 1.025; }
+    .pl-opening h1:lang(en) { font-size: clamp(34px, 11.28vw, 44px); }
+    .pl-opening h1:lang(ar) { font-size: clamp(28px, 9.23vw, 36px); }
+    .pl-summary { display: contents; }
+    .pl-summary p { margin-block-start: 12px; font-size: 16px; line-height: 1.43; }
+    .pl-rfq, .pl-browse { justify-self: start; margin-block-start: 12px; }
+    .private-label .pl-disclosure { grid-row: 5; margin-block-start: 8px; }
+    .pl-browse { grid-row: 6; min-block-size: 53px; }
+    .pl-plates { grid-template-columns: minmax(0, 220fr) minmax(0, 112fr); grid-template-rows: auto 1fr; gap: 8px 10px; margin-block-start: 16px; }
+    .pl-front { grid-row: span 2; }
+    .pl-plates .pl-front > img { height: auto; aspect-ratio: 4 / 5; }
+    .pl-plates .pl-hoodie > img { height: auto; aspect-ratio: 112 / 169; object-fit: cover; }
+    .pl-detail-images { display: block; height: auto; }
+    .pl-details picture { aspect-ratio: 112 / 75; }
+    .pl-collar, .pl-wide-caption { display: none; }
+    .pl-phone-caption { display: block; }
+    .pl-plates figcaption { font-size: 14px; line-height: 1.35; margin-block-start: 4px; }
+    h2 { font-size: 32px; }
+    h3 { font-size: 22px; }
+    .pl-branding-grid, .pl-quote-grid, .pl-steps { grid-template-columns: 1fr; }
+    .pl-drawing :global(text) { font-size: 26px; }
+    .pl-list li { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
+    .pl-steps { gap: 0; }
+  }
+</style>
