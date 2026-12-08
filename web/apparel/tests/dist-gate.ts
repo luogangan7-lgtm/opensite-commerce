@@ -170,9 +170,18 @@ for (const file of new Bun.Glob('**/*.html').scanSync(root)) {
  for (const caption of removedImageCaptions) if (html.includes(caption)) throw Error(`HF1 removed caption in ${file}`);
 }
 
-// Per-image labels are prohibited as visible text; the one site footer disclosure remains.
+// The Private Label dossier has one approved group disclosure. Retired per-image labels still fail.
 for (const file of new Bun.Glob('**/*.html').scanSync(root)) {
- const html = await Bun.file(join(root, file)).text();
+ let html = await Bun.file(join(root, file)).text();
+ const dossier = file.match(/^(?:(zh|es|fr|de|pt|ru|ar)\/)?private-label\/index\.html$/);
+ if (dossier) {
+  const locale = (dossier[1] || 'en') as Locale;
+  const disclosures = [...html.matchAll(/<p\b[^>]*\bid="pl-disclosure"[^>]*>([\s\S]*?)<\/p>/g)];
+  if (disclosures.length !== 1 || disclosures[0][1].replace(/<\/?bdi\b[^>]*>/g, '').trim() !== dictionaries[locale]['privateLabel.disclosure']) {
+   throw Error(`Private Label group disclosure differs from approved copy: ${file}`);
+  }
+  html = html.replace(disclosures[0][0], '');
+ }
  const visible = html.replace(/<footer\b[\s\S]*?<\/footer>/gi, '').replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '').replace(/<[^>]*>/g, ' ').replace(/&#(?:39|x27);|&apos;/gi, "'").replace(/&amp;/g, '&');
  for (const locale of locales) {
   const t = dictionaries[locale];
