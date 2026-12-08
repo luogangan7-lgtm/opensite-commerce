@@ -31,6 +31,7 @@ const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entrie
   document.querySelectorAll<HTMLFormElement>('.rfq').forEach(async form => {
     const messages: Record<string, string> = JSON.parse(form.dataset.messages!);
     const showFieldErrors = form.classList.contains('quote-rfq');
+    const challenge = form.querySelector<HTMLElement>('.cf-turnstile');
     form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="hidden"]), textarea').forEach(input => {
       input.addEventListener('invalid', () => input.setCustomValidity(messages[input.validity.typeMismatch ? 'error.email' : 'error.required']));
       input.addEventListener('input', () => {
@@ -88,21 +89,33 @@ const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entrie
         });
         form.querySelector<HTMLElement>(':invalid')?.focus(); return;
       }
+      const data = new FormData(form);
+      if (challenge && !data.get('cf-turnstile-response')) {
+        form.dataset.state = 'Error';
+        status.textContent = messages['error.challenge'];
+        status.focus();
+        return;
+      }
       button.disabled = true; form.dataset.state = 'Submitting'; form.setAttribute('aria-busy', 'true'); status.textContent = messages.sending;
       let navigating = false;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 15000);
       try {
-        const response = await fetch(form.action, { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+        const response = await fetch(form.action, { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(data)) });
         const result = response.status === 204 ? {} : await response.json();
         const keys = Object.values(result.errors || { error: result.error || 'error.storage' });
         status.textContent = response.ok ? messages.success : keys.map(key => messages[String(key)] || messages['error.storage']).join(' ');
         if (response.ok) { window.dispatchEvent(new Event('apparel:lead')); navigating = true; window.location.assign(form.dataset.successUrl!); }
-        else { form.dataset.state = response.status === 400 ? 'Error' : 'ServerError'; if (response.status !== 400) status.textContent = messages.rfqServerError; status.focus(); }
+        else {
+          const formError = response.status === 400 || (response.status === 403 && result.error === 'error.challenge');
+          form.dataset.state = formError ? 'Error' : 'ServerError';
+          if (!formError) status.textContent = messages.rfqServerError;
+          status.focus();
+        }
       } catch { form.dataset.state = 'ServerError'; status.textContent = messages['error.network']; status.focus(); }
       finally {
         clearTimeout(timeout); form.removeAttribute('aria-busy'); button.disabled = navigating;
-        if (!navigating) (window as Window & { turnstile?: { reset(container: HTMLElement): void } }).turnstile?.reset(form.querySelector<HTMLElement>('.cf-turnstile')!);
+        if (!navigating && challenge) (window as Window & { turnstile?: { reset(container: HTMLElement): void } }).turnstile?.reset(challenge);
       }
     });
     // Prevent native URL-encoded submission before the JSON handler is ready.
