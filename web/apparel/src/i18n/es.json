@@ -752,5 +752,19 @@
   "pdpFinishOnRequest": "Teñido personalizado bajo pedido",
   "pdpSwipe": "Desliza para ver todas las medidas",
   "about.factory-caption": "Fábrica",
-  "legalContents": "En esta página"
+  "legalContents": "En esta página",
+  "seo.home.title": "Ropa al por mayor y marca propia",
+  "seo.home.description": "Compra camisetas y sudaderas al por mayor. Elige prendas del catálogo, añade tu propia etiqueta o envía un diseño para fabricarlo a medida.",
+  "seo.catalog.title": "Catálogo de ropa al por mayor",
+  "seo.catalog.description": "Explora camisetas, sudaderas y conjuntos. Filtra por tipo de prenda, color o corte para elegir los modelos de tu pedido al por mayor.",
+  "seo.zip.title": "Sudaderas con cremallera y chaquetas al por mayor",
+  "seo.zip.description": "Compara sudaderas con capucha y cremallera y chaquetas de cuello alto por modelo y color. Elige una prenda y solicita una muestra o un presupuesto al por mayor.",
+  "seo.fleece.title": "Sudaderas de felpa de algodón con capucha al por mayor",
+  "seo.fleece.description": "Compara modelos y colores de sudaderas cerradas con capucha de felpa de algodón. Consulta la guía de tallas de cada modelo y solicita una muestra.",
+  "seo.oem.title": "Fabricación de ropa a medida (OEM/ODM)",
+  "seo.oem.description": "Envía una referencia, un boceto o una ficha técnica. Descubre las opciones de personalización y cómo se aprueba la muestra antes de la producción en serie.",
+  "seo.about.title": "Nuestra fábrica de ropa y puesto mayorista en Guangzhou",
+  "seo.about.description": "Conoce la fábrica de Sourcyo en Guangzhou. Descubre qué prendas fabricamos, dónde ver muestras en el puesto mayorista y cómo concertar una visita a la fábrica.",
+  "seo.product.chart": "Guía de tallas: {sizes}",
+  "seo.product.inquiry": "Solicita una muestra o un presupuesto al por mayor para este modelo."
 }

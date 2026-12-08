@@ -5,6 +5,9 @@ import { cluster, validateCluster, validateSitemap } from '../seo/contract';
 import { isProduction, placeholderOrigin } from '../seo/mode';
 import { seoOrigin, publishedPaths } from '../seo/published';
 import products from '../src/data/products.json';
+import homeMedia from '../home-media.json';
+import aboutMedia from '../about-media.json';
+import { dictionaries } from '../src/i18n';
 import { locales } from '../seo/contract';
 const root = process.env.APPAREL_DIST || 'web/apparel/dist';
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
@@ -31,6 +34,11 @@ const headerNoindex = /^\s*X-Robots-Tag:.*\bnoindex\b/im.test(headers);
 const globalNoindex = /^\/\*\r?\n(?:(?:[ \t]+[^\n]*|[ \t]*)\r?\n)*?[ \t]+X-Robots-Tag:[^\n]*\bnoindex\b/im.test(headers);
 if (isProduction ? headerNoindex : !globalNoindex) throw Error('X-Robots-Tag policy');
 let count = 0;
+const priorityPaths = new Set(['/', '/collections/', '/collections/zip-ups-jackets/', '/collections/cotton430-hoodie/', '/oem-odm/', '/about-us/']);
+const seenDescriptions = new Map<string, string>();
+const wholesale = { en: 'wholesale', zh: '批发', es: 'al por mayor', fr: 'en gros', de: 'großhandel', pt: 'atacado', ru: 'оптом', ar: 'بالجملة' };
+const photoPages = new Set(['/', '/oem-odm/', '/about-us/']);
+const ownerPhotos = new Set([...homeMedia, ...aboutMedia].filter(m => 'rights' in m && m.rights === 'owner-supplied factory photo').map(m => m.src));
 for (const path of publishedPaths) {
   const pages = cluster(seoOrigin, path).map(expected => {
     const pathname = new URL(expected.canonical).pathname;
@@ -48,6 +56,35 @@ for (const path of publishedPaths) {
       const values = meta.filter(a => a.property === `og:${key}`);
       if (values.length !== 1 || !values[0].content || /UNKNOWN/.test(values[0].content)) throw Error(`Missing OG ${key}`);
       if (key === 'url' && values[0].content !== expected.canonical) throw Error('OG URL');
+    }
+    if (priorityPaths.has(path) || expected.structuredData) {
+      const descriptions = meta.filter(a => a.name === 'description');
+      const description = descriptions[0]?.content;
+      const title = h.match(/<title>([\s\S]*?)<\/title>/)?.[1];
+      if (descriptions.length !== 1 || !description || !title ||
+        description !== meta.find(a => a.property === 'og:description')?.content ||
+        title !== meta.find(a => a.property === 'og:title')?.content) throw Error(`Search/share metadata mismatch: ${pathname}`);
+      if (path === '/' && !title.toLocaleLowerCase(expected.locale).includes(wholesale[expected.locale])) throw Error(`Wholesale missing from home title: ${pathname}`);
+      const descriptionKey = `${expected.locale}:${description}`;
+      const previous = seenDescriptions.get(descriptionKey);
+      if (previous) throw Error(`Repeated search description: ${pathname} and ${previous}`);
+      seenDescriptions.set(descriptionKey, pathname);
+      if (expected.structuredData) {
+        const t = dictionaries[expected.locale];
+        const name = title.replace(/ \| Sourcyo Apparel$/, '');
+        if (!description.includes(name)) throw Error(`Product name missing from description: ${pathname}`);
+        const table = html.match(/<table\b[^>]*data-size-table\b[^>]*>([\s\S]*?)<\/table>/)?.[1];
+        if (table) {
+          const sizes = [...table.matchAll(/<th scope="row"[^>]*><bdi[^>]*>([^<]+)<\/bdi><\/th>/g)].map(m => m[1]);
+          if (!sizes.length || !description.endsWith(t['seo.product.chart'].replace('{sizes}', sizes.join(' / ')))) throw Error(`Description differs from public size chart: ${pathname}`);
+        } else if (!description.endsWith(t['seo.product.inquiry'])) throw Error(`Missing neutral product inquiry: ${pathname}`);
+      }
+      const images = meta.filter(a => a.property === 'og:image');
+      if (images.length !== (photoPages.has(path) ? 1 : 0)) throw Error(`Share image count: ${pathname}`);
+      if (images.length) {
+        const image = new URL(images[0].content);
+        if (image.href !== seoOrigin + image.pathname || !ownerPhotos.has(image.pathname) || !html.includes(`src="${image.pathname}"`)) throw Error(`Share image must be an approved photo on this page: ${pathname}`);
+      }
     }
     count++;
     return { ...expected, canonical: canonical[0].href, alternates: Object.fromEntries(alternatives.map(a => [a.hreflang, a.href])), structuredData: scripts.length ? JSON.parse(scripts[0][1]) : null };

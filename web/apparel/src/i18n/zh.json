@@ -752,5 +752,19 @@
   "pdpFinishOnRequest": "可按需定制染色",
   "pdpSwipe": "横向滑动查看全部数据",
   "about.factory-caption": "生产",
-  "legalContents": "本页目录"
+  "legalContents": "本页目录",
+  "seo.home.title": "服装批发与贴牌",
+  "seo.home.description": "采购成衣批发款，挑选 T 恤、连帽卫衣和圆领卫衣。选好款式后可加贴自有品牌，也可提交设计定制生产。",
+  "seo.catalog.title": "服装批发款式目录",
+  "seo.catalog.description": "浏览 T 恤、卫衣和休闲套装，按服装类别、颜色或版型筛选，为批发订单挑选合适的款式。",
+  "seo.zip.title": "拉链连帽卫衣与夹克批发",
+  "seo.zip.description": "按款式和颜色比较拉链连帽卫衣与立领夹克，进入商品页即可申请样品或索取批发报价。",
+  "seo.fleece.title": "棉质加绒连帽卫衣批发",
+  "seo.fleece.description": "比较棉质加绒套头连帽卫衣的款式和颜色，进入商品页查看对应尺码表并申请样品。",
+  "seo.oem.title": "服装定制生产（OEM/ODM）",
+  "seo.oem.description": "提交参考样式、设计图或工艺单，了解服装定制可选的装饰工艺，以及从样品确认到大货生产的流程。",
+  "seo.about.title": "广州服装工厂与批发档口",
+  "seo.about.description": "了解 Sourcyo 在广州生产的服装、批发档口的看样地点，以及预约参观工厂的方式。",
+  "seo.product.chart": "尺码表：{sizes}",
+  "seo.product.inquiry": "可就此款申请样品或索取批发报价。"
 }
