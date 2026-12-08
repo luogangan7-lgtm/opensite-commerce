@@ -5,6 +5,7 @@ import { cluster, validateCluster, validateSitemap } from '../seo/contract';
 import { isProduction, placeholderOrigin } from '../seo/mode';
 import { seoOrigin, publishedPaths } from '../seo/published';
 import products from '../src/data/products.json';
+import privateLabelMedia from '../private-label-media.json';
 import homeMedia from '../home-media.json';
 import aboutMedia from '../about-media.json';
 import { dictionaries } from '../src/i18n';
@@ -34,10 +35,10 @@ const headerNoindex = /^\s*X-Robots-Tag:.*\bnoindex\b/im.test(headers);
 const globalNoindex = /^\/\*\r?\n(?:(?:[ \t]+[^\n]*|[ \t]*)\r?\n)*?[ \t]+X-Robots-Tag:[^\n]*\bnoindex\b/im.test(headers);
 if (isProduction ? headerNoindex : !globalNoindex) throw Error('X-Robots-Tag policy');
 let count = 0;
-const priorityPaths = new Set(['/', '/collections/', '/collections/zip-ups-jackets/', '/collections/cotton430-hoodie/', '/oem-odm/', '/about-us/']);
+const priorityPaths = new Set(['/', '/collections/', '/collections/zip-ups-jackets/', '/collections/cotton430-hoodie/', '/oem-odm/', '/about-us/', '/private-label/']);
 const seenDescriptions = new Map<string, string>();
 const wholesale = { en: 'wholesale', zh: '批发', es: 'al por mayor', fr: 'en gros', de: 'großhandel', pt: 'atacado', ru: 'оптом', ar: 'بالجملة' };
-const photoPages = new Set(['/', '/oem-odm/', '/about-us/']);
+const photoPages = new Set(['/', '/oem-odm/', '/about-us/', '/private-label/']);
 const ownerPhotos = new Set([...homeMedia, ...aboutMedia].filter(m => 'rights' in m && m.rights === 'owner-supplied factory photo').map(m => m.src));
 for (const path of publishedPaths) {
   const pages = cluster(seoOrigin, path).map(expected => {
@@ -86,7 +87,8 @@ for (const path of publishedPaths) {
       if (images.length !== (photoPages.has(path) ? 1 : 0)) throw Error(`Share image count: ${pathname}`);
       if (images.length) {
         const image = new URL(images[0].content);
-        if (image.href !== seoOrigin + image.pathname || !ownerPhotos.has(image.pathname) || !html.includes(`src="${image.pathname}"`)) throw Error(`Share image must be an approved photo on this page: ${pathname}`);
+        const approved = path === '/private-label/' ? image.pathname === privateLabelMedia.front.src : ownerPhotos.has(image.pathname);
+        if (image.href !== seoOrigin + image.pathname || !approved || !html.includes(`src="${image.pathname}"`)) throw Error(`Share image must be approved media on this page: ${pathname}`);
       }
     }
     count++;

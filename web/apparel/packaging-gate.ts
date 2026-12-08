@@ -1,5 +1,7 @@
 /** Source-independent packaging preflight. CI and copy-images consume the same active slot/static contract.
  * Depends on public manifests and locale dictionaries only; never reads private masters or changes dist. */
+import { createHash } from 'node:crypto';
+import privateLabelMedia from './private-label-media.json';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import products from './src/data/products.json';
@@ -28,7 +30,12 @@ export function imageReferences(html: string): Set<string> {
  return refs;
 }
 export function packagingGate(root: string) {
+ const pageMedia = Object.values(privateLabelMedia);
+ for (const {src, sha256} of pageMedia) {
+  if (!existsSync(join(root, src)) || createHash('sha256').update(readFileSync(join(root, src))).digest('hex') !== sha256) throw Error(`Private Label delivery differs from approved WebP: ${src}`);
+ }
  const planned = new Set([
+  ...pageMedia.map(file => file.src),
   ...products.flatMap(p => [...p.images.map(i=>i.src), ...p.size_chart]),
   ...[...digital, ...home, ...about, ...service, ...contact, ...frozen.assets].flatMap(i=>digitalDelivery(i).map(d=>d.src)),
   ...details.map(i=>i.src),

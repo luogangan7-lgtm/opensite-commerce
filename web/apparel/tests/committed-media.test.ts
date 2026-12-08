@@ -1,4 +1,4 @@
-/** CI source policy: only frozen catalog derivatives and pinned brand identity assets
+/** CI source policy: only exact delivery derivatives and pinned brand identity assets
  * may be committed. Deployment media belong in master-SHA manifests, not Git.
  * Called before the apparel build and by its unit suite; no private sources needed. */
 import { test, expect } from 'bun:test';
@@ -6,12 +6,15 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import privateLabelMedia from '../private-label-media.json';
 import frozen from '../design/collection-frozen.json';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 const allowed = new Map<string, string>([
  ...[...frozen.assets, ...frozen.catalog].flatMap(image => image.derivatives.map(file => [`web/apparel/public${file.src}`, file.sha256] as const)),
- // Existing brand identity is the only raster/vector exception outside frozen catalog delivery.
+ ...Object.values(privateLabelMedia).map(file => [`web/apparel/public${file.src}`, file.sha256] as const),
+ ['web/apparel/src/views/branding-placement.svg', '571b6b882d07bcc7a562a1d4c7e32160f201aab8bc171369f10d474c43b6c08c'],
+ // Existing brand identity assets.
  ['web/apparel/public/brand/icon-16.png', '4acd81ed096498607574488456d7564d90ad5e078df976aa8db7081dca42f5f6'],
  ['web/apparel/public/brand/icon-32.png', '23394b0b7ab937e83b1a31ef45104f5db5decffb6eb93bf871b60d048b270872'],
  ['web/apparel/public/brand/icon-180.png', '155da17ad7ddd4f17bcdb5975a7ab5d71518c4ebe4e428c0ee8f9c6d09dbc470'],
@@ -33,7 +36,7 @@ function violations(files: { path: string; bytes: Uint8Array }[]) {
  return files.filter(({path,bytes}) => (imageFile(path,bytes) || allowed.has(path))
   && allowed.get(path) !== createHash('sha256').update(bytes).digest('hex')).map(file => file.path);
 }
-test('committed apparel images are limited to exact frozen catalog and brand SHA allow-list', () => {
+test('committed apparel images are limited to exact delivery and brand SHA allow-list', () => {
  const paths = execFileSync('git', ['ls-files', '-z', '--', 'web/apparel'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
  const rejected = violations(paths.map(path => ({path,bytes:readFileSync(join(root,path))})));
  expect(rejected, 'Unapproved committed images; use SHA-bound media manifests and deploy packaging').toEqual([]);

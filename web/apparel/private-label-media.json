@@ -1,0 +1,37 @@
+{
+  "front": {
+    "src": "/img/private-label/7208-front.webp",
+    "w": 864,
+    "h": 1080,
+    "sha256": "3b9d25b83847191652aed30c2515a985aa5837623363acb2653619494663201e",
+    "sourceSha256": "cc6547e2f8e784a788fee927faec4135ffc54e02cb50d94cec75976c30d61689"
+  },
+  "hoodie": {
+    "src": "/img/private-label/58065-packshot.webp",
+    "w": 744,
+    "h": 992,
+    "sha256": "7337e8485d2353674e1bb433fefaebc93d4258a24f9dcc0838b50790449fa8bc",
+    "sourceSha256": "f03f84bc4a203b24df158d4f2d73473a7bdbc2379d32fda6cce8176a2d1d240f"
+  },
+  "collar": {
+    "src": "/img/private-label/7208-collar.webp",
+    "w": 676,
+    "h": 676,
+    "sha256": "0e6b1baf292d00db5b98179de6537fc914d9128df8a826d989e7fcc2d9ba50c0",
+    "sourceSha256": "39def124825d2b3665de0b854ed55aed0ba5e473794d6f76b106038a90771184"
+  },
+  "fabric": {
+    "src": "/img/private-label/7208-fabric-wide.webp",
+    "w": 570,
+    "h": 570,
+    "sha256": "d2e0aeef25d454157c61f47c62d44866a325b2e4cc2559389d3a47e551de2741",
+    "sourceSha256": "f0822ba7b1a6cd93b088a3fd35f8f37c49d32ab5b4bfe550809756a0949259d3"
+  },
+  "fabricPhone": {
+    "src": "/img/private-label/7208-fabric-phone.webp",
+    "w": 310,
+    "h": 310,
+    "sha256": "b2423eb04b36aacdb66b1fdce44017601ec20c8be82d176fe50520f700a93d8c",
+    "sourceSha256": "be5e1641eadd93b8f2e00532ccaef38468dee46509ba6813bb2b3cf003fe1e55"
+  }
+}

@@ -14,7 +14,7 @@ test('all 115 approved public identities have eight SEO routes', () => {
     expect(publishedPaths).toContain(path);
     expect(publishedProductPaths).toContain(path);
   }
-  expect(sitemap('https://example.org', publishedPaths).length).toBe((124 + Object.keys(categories).length) * 8);
+  expect(sitemap('https://example.org', publishedPaths).length).toBe((125 + Object.keys(categories).length) * 8);
   expect(() => urlFor('https://example.org', '/products/unknown/', 'en')).toThrow();
   expect(() => urlFor('https://example.org', '/products/aston-hoodie-69012/', 'en')).toThrow();
 });

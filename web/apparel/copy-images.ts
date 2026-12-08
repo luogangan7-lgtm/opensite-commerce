@@ -8,6 +8,7 @@ import { verifyBuildReceipt } from './build-receipt';
 import products from './src/data/products.json';
 import frozen from './design/collection-frozen.json';
 import digital from './digital-sources.json';
+import privateLabelMedia from './private-label-media.json';
 import homeMedia from './home-media.json';
 import aboutMedia from './about-media.json';
 import serviceMedia from './service-media.json';
@@ -24,10 +25,14 @@ const sharp = createRequire(import.meta.resolve('astro/package.json'))('sharp');
 const common = execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim();
 const sourceRoot = process.env.APPAREL_SOURCE_DIR || resolve(dirname(resolve(common)), 'work/apparel-b2b');
 const hd = join(sourceRoot, 'hd'), destination = resolve(process.argv[2] || '');
-// Clean CI includes only verified collection delivery files; other pre-existing img output is refused.
-const collectionFiles = new Map([...frozen.assets, ...frozen.catalog].flatMap(a => a.derivatives.map(d => [d.src, d.sha256])));
+// Clean CI includes only verified committed derivatives; other pre-existing img output is refused.
+const committedImages = Object.values(privateLabelMedia);
+const committedFiles = new Map([
+  ...[...frozen.assets, ...frozen.catalog].flatMap(a => a.derivatives),
+  ...committedImages,
+].map(d => [d.src, d.sha256]));
 const existingImages = existsSync(join(destination, 'img')) ? readdirSync(join(destination, 'img'), {recursive:true}).filter(p => /\.[a-z]+$/.test(String(p))).map(p => '/img/' + p) : [];
-const invalidImages = existingImages.some(url => !collectionFiles.has(url) || createHash('sha256').update(readFileSync(join(destination,url))).digest('hex') !== collectionFiles.get(url));
+const invalidImages = existingImages.some(url => !committedFiles.has(url) || createHash('sha256').update(readFileSync(join(destination,url))).digest('hex') !== committedFiles.get(url));
 if (!process.argv[2] || !existsSync(join(destination, 'index.html')) || invalidImages || existsSync(join(destination, 'deploy-manifest.json'))) throw Error('Pass a fresh downloaded apparel-dist directory');
 const packagerSha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const build = verifyBuildReceipt(destination, packagerSha, process.env.APPAREL_BUILD_RECEIPT_SHA256 || '');
@@ -45,6 +50,10 @@ const safeInput = (root: string, path: string) => {
 };
 const files: { url: string; bytes: number; sha256: string; sourceSha256: string }[] = [];
 const dimensions = new Map<string, { w: number; h: number }>(Object.entries(staticImages));
+for (const {src, w, h, sourceSha256} of committedImages) {
+  dimensions.set(src, { w, h });
+  record(src, sourceSha256);
+}
 for (const url of Object.keys(staticImages)) record(url, hash(readFileSync(join(destination, url))));
 function record(url: string, sourceSha256: string) {
   const data = readFileSync(join(destination, url));

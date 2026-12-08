@@ -5,6 +5,7 @@ import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import frozen from '../design/collection-frozen.json';
 import digital from '../digital-sources.json';
+import privateLabelMedia from '../private-label-media.json';
 import homeMedia from '../home-media.json';
 import aboutMedia from '../about-media.json';
 import contactMedia from '../contact-media.json';
@@ -31,6 +32,7 @@ for (const master of digital) {
 }
 // Frozen Home media: SHA-bound masters ship only their exact 1024/640 derivatives.
 for (const master of [...homeMedia, ...aboutMedia, ...contactMedia, ...serviceMedia]) for (const delivery of digitalDelivery(master)) images.add(delivery.src);
+for (const media of Object.values(privateLabelMedia)) images.add(media.src);
 for (const asset of frozen.assets) for (const file of asset.derivatives) images.add(file.src);
 
 // Dictionary-backed slot references only; source review stays deploy-only.
@@ -168,9 +170,18 @@ for (const file of new Bun.Glob('**/*.html').scanSync(root)) {
  for (const caption of removedImageCaptions) if (html.includes(caption)) throw Error(`HF1 removed caption in ${file}`);
 }
 
-// Per-image labels are prohibited as visible text; the one site footer disclosure remains.
+// The Private Label dossier has one approved group disclosure. Retired per-image labels still fail.
 for (const file of new Bun.Glob('**/*.html').scanSync(root)) {
- const html = await Bun.file(join(root, file)).text();
+ let html = await Bun.file(join(root, file)).text();
+ const dossier = file.match(/^(?:(zh|es|fr|de|pt|ru|ar)\/)?private-label\/index\.html$/);
+ if (dossier) {
+  const locale = (dossier[1] || 'en') as Locale;
+  const disclosures = [...html.matchAll(/<p\b[^>]*\bid="pl-disclosure"[^>]*>([\s\S]*?)<\/p>/g)];
+  if (disclosures.length !== 1 || disclosures[0][1].replace(/<\/?bdi\b[^>]*>/g, '').trim() !== dictionaries[locale]['privateLabel.disclosure']) {
+   throw Error(`Private Label group disclosure differs from approved copy: ${file}`);
+  }
+  html = html.replace(disclosures[0][0], '');
+ }
  const visible = html.replace(/<footer\b[\s\S]*?<\/footer>/gi, '').replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '').replace(/<[^>]*>/g, ' ').replace(/&#(?:39|x27);|&apos;/gi, "'").replace(/&amp;/g, '&');
  for (const locale of locales) {
   const t = dictionaries[locale];

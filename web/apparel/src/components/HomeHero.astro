@@ -8,7 +8,7 @@ const locale=pageLocale(Astro.url), t=dictionaries[locale];
 const bm=(key:string)=>t[`home.bm.${key}` as Key];
 const models=[
  {eyebrow:bm("hero-eyebrow"),title:bm("hero-title"),body:bm("hero-body"),cta:bm("wholesale-cta"),href:getRelativeLocaleUrl(locale,"/collections/")},
- ...["private","custom"].map(model=>({eyebrow:bm(`${model}-title`),title:bm(model==="private"?"hero-private-title":`${model}-benefit`),body:bm(model==="private"?"hero-private-body":`${model}-get`),cta:bm(model==="private"?"hero-private-cta":`${model}-cta`),href:getRelativeLocaleUrl(locale,model==="private"?"/collections/":"/oem-odm/")+(model==="private"?"?intent=private-label":"")}))
+ ...["private","custom"].map(model=>({eyebrow:bm(`${model}-title`),title:bm(model==="private"?"hero-private-title":`${model}-benefit`),body:bm(model==="private"?"hero-private-body":`${model}-get`),cta:bm(model==="private"?"hero-private-cta":`${model}-cta`),href:getRelativeLocaleUrl(locale,model==="private"?"/private-label/":"/oem-odm/")}))
 ];
 const slides=['hero-visit','hero-overhead','hero-lifestyle'];
 const text=(n:number)=>t[`home.hero.${String(n).padStart(2,'0')}` as Key];
