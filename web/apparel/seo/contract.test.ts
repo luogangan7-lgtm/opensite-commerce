@@ -24,14 +24,6 @@ test('locale, canonical, reciprocity, zh-Hans and x-default mutations go red the
     validateCluster(site, factPaths[0], cluster(site, factPaths[0]));
   }
 });
-test('false facts and generated quality claims go red; clean identities green', () => {
-  for (const extra of [{ material: 'UNKNOWN' }, { weight: '430g' }, { offers: { price: 1 } }, { aggregateRating: { ratingValue: 5 } }, { description: 'Generated image proves premium quality' }, { image: 'generated-detail.jpg' }]) {
-    const pages = cluster(site, factPaths[0]);
-    Object.assign(pages[0].structuredData as object, extra);
-    expect(() => validateCluster(site, factPaths[0], pages)).toThrow('Unsupported product fact');
-    validateCluster(site, factPaths[0], cluster(site, factPaths[0]));
-  }
-});
 test('preview, query, errors, unknown routes/locales cannot enter sitemap', () => {
   for (const path of ['/preview/', '/404/', '/contact/?sent=1', '/about/', '/products/unknown/', '//evil.test/']) expect(() => sitemap(site, [path])).toThrow();
   for (const host of ['https://preview.example.test', 'https://app.pages.dev', 'http://localhost']) expect(() => sitemap(host, ['/'])).toThrow();

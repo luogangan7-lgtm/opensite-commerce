@@ -1,4 +1,4 @@
-/** Post-build acceptance of actual HTML/XML; exact fact allow-list and reciprocal locale clusters. */
+/** Post-build acceptance of actual HTML/XML and reciprocal locale clusters. */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { cluster, validateCluster, validateSitemap } from '../seo/contract';
@@ -41,6 +41,7 @@ const photoPages = new Set(['/', '/oem-odm/', '/about-us/']);
 const ownerPhotos = new Set([...homeMedia, ...aboutMedia].filter(m => 'rights' in m && m.rights === 'owner-supplied factory photo').map(m => m.src));
 for (const path of publishedPaths) {
   const pages = cluster(seoOrigin, path).map(expected => {
+    const isProduct = path.startsWith('/products/');
     const pathname = new URL(expected.canonical).pathname;
     const html = read(join(pathname.slice(1), 'index.html'));
     const h = head(html);
@@ -49,15 +50,15 @@ for (const path of publishedPaths) {
     if (canonical.length !== 1) throw Error('Canonical count');
     const alternatives = links.filter(a => a.rel === 'alternate');
     if (alternatives.length !== 9) throw Error('Alternate count');
-    const scripts = [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
-    if (scripts.length !== (expected.structuredData ? 1 : 0)) throw Error('Structured data count');
+    if (/<script\b[^>]*\stype\s*=\s*["']application\/ld\+json["']/i.test(html)) throw Error(`Unexpected JSON-LD: ${pathname}`);
     const meta = [...h.matchAll(/<meta\b[^>]*>/g)].map(m => attrs(m[0]));
     for (const key of ['title', 'description', 'type', 'url', 'site_name']) {
       const values = meta.filter(a => a.property === `og:${key}`);
       if (values.length !== 1 || !values[0].content || /UNKNOWN/.test(values[0].content)) throw Error(`Missing OG ${key}`);
       if (key === 'url' && values[0].content !== expected.canonical) throw Error('OG URL');
+      if (key === 'type' && values[0].content !== (isProduct ? 'product' : 'website')) throw Error(`OG type: ${pathname}`);
     }
-    if (priorityPaths.has(path) || expected.structuredData) {
+    if (priorityPaths.has(path) || isProduct) {
       const descriptions = meta.filter(a => a.name === 'description');
       const description = descriptions[0]?.content;
       const title = h.match(/<title>([\s\S]*?)<\/title>/)?.[1];
@@ -69,7 +70,7 @@ for (const path of publishedPaths) {
       const previous = seenDescriptions.get(descriptionKey);
       if (previous) throw Error(`Repeated search description: ${pathname} and ${previous}`);
       seenDescriptions.set(descriptionKey, pathname);
-      if (expected.structuredData) {
+      if (isProduct) {
         const t = dictionaries[expected.locale];
         const name = title.replace(/ \| Sourcyo Apparel$/, '');
         if (!description.includes(name)) throw Error(`Product name missing from description: ${pathname}`);
@@ -89,7 +90,7 @@ for (const path of publishedPaths) {
       }
     }
     count++;
-    return { ...expected, canonical: canonical[0].href, alternates: Object.fromEntries(alternatives.map(a => [a.hreflang, a.href])), structuredData: scripts.length ? JSON.parse(scripts[0][1]) : null };
+    return { ...expected, canonical: canonical[0].href, alternates: Object.fromEntries(alternatives.map(a => [a.hreflang, a.href])) };
   });
   validateCluster(seoOrigin, path, pages);
 }
@@ -100,7 +101,7 @@ if (xml.replace(/^.*?<urlset[^>]*>/, '').replace('</urlset>', '').replace(/<url>
 validateSitemap(seoOrigin, publishedPaths, urls);
 if (/UNKNOWN|pages\.dev|preview/i.test(xml)) throw Error('Unsafe sitemap');
 if (read('robots.txt') !== `User-agent: *\nAllow: /\nSitemap: ${seoOrigin}/sitemap.xml\n`) throw Error('Crawler policy');
-console.log(`PASS: ${count} real HTML pages; reciprocal canonical/hreflang, OG, exact JSON-LD; ${urls.length} XML URLs; crawler access to noindex policy.`);
+console.log(`PASS: ${count} real HTML pages; reciprocal canonical/hreflang, OG, no unsupported JSON-LD; ${urls.length} XML URLs; crawler access.`);
 
 // Release acceptance uses the actual bytes, including the compiled worker and all locale RFQs.
 if (isProduction) {
