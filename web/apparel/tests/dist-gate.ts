@@ -1,6 +1,7 @@
 import { digitalLabel } from '../src/data/imagery';
 /** Output allow-list and text gates; CI only; any unlisted product route or image reference fails closed. */
 import { readdirSync, readFileSync } from 'node:fs';
+import { deepStrictEqual } from 'node:assert';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import frozen from '../design/collection-frozen.json';
@@ -148,13 +149,28 @@ console.log('PASS: compiled Pages dispatch, valid/invalid/honeypot RFQ, private 
 // Exercise the protected route through the packaged Pages worker as well.
 const counters = new Map<string, Response>();
 (globalThis as any).caches = { default: { match: async (r: Request) => counters.get(r.url)?.clone(), put: async (r: Request, v: Response) => { counters.set(r.url, v.clone()); } } };
+const protectedEnv = { ...env, TURNSTILE_SECRET_KEY: 'synthetic', ASSETS: { fetch(request: Request) {
+  return new URL(request.url).pathname === '/rfq-policy.json' ? Response.json({ required: true }) : env.ASSETS.fetch(request);
+} } };
+for (const status of [200, 503]) {
+  const upstream: Request[] = [];
+  globalThis.fetch = async (input, init) => {
+    upstream.push(new Request(input, init));
+    return new Response(null, { status });
+  };
+  const request = new Request('https://example.invalid/api/rfq?availability=1', { headers: { 'CF-Connecting-IP': '192.0.2.20' } });
+  const response = await worker.fetch(request, protectedEnv, context);
+  if (response.status !== status) throw Error(`Compiled RFQ availability expected ${status}, got ${response.status}`);
+  deepStrictEqual(await response.json(), { available: status === 200 });
+  if (upstream.length !== 1 || upstream[0].method !== 'HEAD' || counters.size) throw Error('RFQ availability must issue one read without using a submission attempt');
+}
+console.log('PASS: compiled RFQ availability 200/503 without consuming a submission attempt.');
 let verified = false, protectedWrites = 0;
 globalThis.fetch = async (input, init) => {
   if (new Request(input, init).url.includes('/siteverify')) return Response.json({ success: verified, hostname: 'example.invalid', action: 'rfq' });
   protectedWrites++;
   return Response.json([{ id: '524f5000-0000-4000-8000-000000000001' }], { status: 201 });
 };
-const protectedEnv = { ...env, TURNSTILE_SECRET_KEY: 'synthetic', ASSETS: { fetch: () => Response.json({ required: true }) } };
 const submit = (bindings = protectedEnv) => worker.fetch(new Request('https://example.invalid/api/rfq', { method: 'POST', headers: { 'CF-Connecting-IP': '192.0.2.20' }, body: JSON.stringify({ name: 'CI', company: 'Example', email: 'ci@example.invalid', message: 'Synthetic', 'cf-turnstile-response': 'synthetic' }) }), bindings, context);
 if ((await submit()).status !== 403 || protectedWrites !== 0) throw Error('Compiled Turnstile rejection');
 verified = true;
