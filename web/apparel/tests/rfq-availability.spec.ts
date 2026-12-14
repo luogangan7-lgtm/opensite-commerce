@@ -77,17 +77,36 @@ for (const locale of locales) {
   });
 }
 
-test('late contact prefill preserves a message typed before the availability warning', async ({ page }) => {
+test('availability and typed text survive delayed product prefill', async ({ page }) => {
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/_astro/RFQ*.js', async route => { await pending; await route.continue(); });
+  await page.route('**/_astro/rfq-prefill*.js', async route => { await pending; await route.continue(); });
   await page.route(probe, route => route.fulfill({ status: 503, json: { available: false } }));
-  await page.goto('/contact/?intent=private-label#rfq-form', { waitUntil: 'commit' });
+  await page.goto('/contact/?product=crew-fleece-8900-38#rfq-form');
   const message = page.locator('#rfq-form textarea');
   await message.fill('My own brief');
-  release();
   await expect(page.locator(email)).toBeVisible();
+  await expect(page.locator('#rfq-form button[type=submit]')).toBeEnabled();
+  release();
+  await expect(page.locator('#rfq-form [name=product_slug]')).toHaveValue('crew-fleece-8900-38');
   await expect(message).toHaveValue('My own brief');
+});
+
+test('failed catalog download cannot disable the contact form or its email fallback', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const catalog = '**/_astro/rfq-prefill*.js';
+  await page.route(catalog, route => route.abort('connectionfailed'));
+  await page.route(probe, route => route.fulfill({ status: 503, json: { available: false } }));
+  await page.route('**/api/rfq', route => route.fulfill({ status: 204 }));
+  const failed = page.waitForEvent('requestfailed', request => request.url().includes('/rfq-prefill.'));
+  await page.goto('/zh/contact/?intent=private-label');
+  await failed;
+  await expect(page.locator(email)).toBeVisible();
+  await fillForm(page);
+  await page.locator('#rfq-form button[type=submit]').click();
+  await expect(page).toHaveURL('/zh/contact/?sent=1');
+  expect(errors).toEqual([]);
 });
 
 for (const mode of ['healthy', 'offline', 'timeout', 'invalid JSON', 'non-200'] as const) {

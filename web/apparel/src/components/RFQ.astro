@@ -53,12 +53,12 @@ const messages = { ...abuseMessages[locale], rfqUnavailable: t.rfqUnavailable, .
         if (showFieldErrors) input.removeAttribute('aria-describedby');
       });
     });
-    if (isContact) {
-      // The full catalog is needed only for contact prefill, after first paint.
-      const { parseRfqPrefill } = await import('../data/rfq-prefill');
+    async function prefillContact() {
+      const modules = await Promise.all([import('../data/rfq-prefill'), import('../i18n')]).catch(() => null);
+      if (!modules || submitAttempted) return;
+      const [{ parseRfqPrefill }, { productText, pageLocale }] = modules;
       const prefill = parseRfqPrefill(query);
       const message = form.querySelector<HTMLTextAreaElement>('[name="message"]')!;
-      const { productText, pageLocale } = await import('../i18n');
       const text = prefill.product ? productText[pageLocale(new URL(window.location.href))][prefill.product.slug] : undefined;
       const lines = [
         prefill.intent === 'private-label' ? form.dataset.privateLabel! : '',
@@ -69,13 +69,10 @@ const messages = { ...abuseMessages[locale], rfqUnavailable: t.rfqUnavailable, .
       if (lines.length && !message.value) message.value = lines.join('\n');
       if (prefill.product) {
         form.querySelector<HTMLElement>('[data-prefill-context]')!.textContent = lines.join(' · ');
-      }
-      if (prefill.product) {
         const input = document.createElement('input');
         input.type = 'hidden'; input.name = 'product_slug'; input.value = prefill.product.slug;
         form.append(input);
       }
-      if (sent) setStatus(messages.success);
     }
     form.addEventListener('submit' , async event => {
       event.preventDefault(); const button = form.querySelector('button')!;
@@ -132,7 +129,9 @@ const messages = { ...abuseMessages[locale], rfqUnavailable: t.rfqUnavailable, .
     });
     // Prevent native URL-encoded submission before the JSON handler is ready.
     form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = false;
+    if (isContact && sent) setStatus(messages.success);
     if (isContact && !sent) {
+      if (window.location.search) void prefillContact();
       let available: boolean;
       try {
         const response = await fetch('/api/rfq?availability=1', {
