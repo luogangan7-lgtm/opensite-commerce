@@ -77,6 +77,19 @@ for (const locale of locales) {
   });
 }
 
+test('late contact prefill preserves a message typed before the availability warning', async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/_astro/RFQ*.js', async route => { await pending; await route.continue(); });
+  await page.route(probe, route => route.fulfill({ status: 503, json: { available: false } }));
+  await page.goto('/contact/?intent=private-label#rfq-form', { waitUntil: 'commit' });
+  const message = page.locator('#rfq-form textarea');
+  await message.fill('My own brief');
+  release();
+  await expect(page.locator(email)).toBeVisible();
+  await expect(message).toHaveValue('My own brief');
+});
+
 for (const mode of ['healthy', 'offline', 'timeout', 'invalid JSON', 'non-200'] as const) {
   test(`availability response ${mode}`, async ({ page }) => {
     await page.route(probe, async route => {

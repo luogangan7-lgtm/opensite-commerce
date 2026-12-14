@@ -66,7 +66,7 @@ const messages = { ...abuseMessages[locale], rfqUnavailable: t.rfqUnavailable, .
         prefill.colour || '',
         prefill.type === 'sample' ? form.dataset.sampleLabel! : '', prefill.subject || '',
       ].filter(Boolean);
-      if (lines.length) message.value = lines.join('\n');
+      if (lines.length && !message.value) message.value = lines.join('\n');
       if (prefill.product) {
         form.querySelector<HTMLElement>('[data-prefill-context]')!.textContent = lines.join(' · ');
       }
