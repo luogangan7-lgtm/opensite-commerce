@@ -321,6 +321,7 @@
   "rfqSend": "Send request",
   "rfqFinePrint": "We reply by email with next steps.",
   "rfqError": "Please correct 1 field below.",
+  "rfqUnavailable": "Online inquiries may be unavailable. You can email us directly.",
   "rfqServerError": "We could not send your request. Please try again, or email us directly.",
   "rfqReceived": "Request received",
   "rfqSuccess": "Thank you. Your request is in. All commercial terms are set in your quote.",

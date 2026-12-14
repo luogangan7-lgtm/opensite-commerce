@@ -321,6 +321,7 @@
   "rfqSend": "Enviar pedido",
   "rfqFinePrint": "Respondemos por e-mail com os próximos passos.",
   "rfqError": "Corrija 1 campo abaixo.",
+  "rfqUnavailable": "O formulário de pedidos pode estar indisponível. Pode contactar-nos diretamente por e-mail.",
   "rfqServerError": "Não foi possível enviar o seu pedido. Tente novamente ou envie-nos um e-mail.",
   "rfqReceived": "Pedido recebido",
   "rfqSuccess": "Obrigado. Recebemos o seu pedido. Todas as condições comerciais são definidas na sua cotação.",

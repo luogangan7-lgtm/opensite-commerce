@@ -14,6 +14,7 @@ async function addSyntheticChallengeToken(page: import('@playwright/test').Page)
   });
 }
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/rfq?availability=1', route => route.fulfill({ json: { available: true } }));
   // Synthetic widget transport only; never contacts or provisions Cloudflare.
   await page.route('https://challenges.cloudflare.com/**', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
   await page.route('**/*', async route => {

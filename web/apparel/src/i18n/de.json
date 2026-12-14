@@ -321,6 +321,7 @@
   "rfqSend": "Anfrage senden",
   "rfqFinePrint": "Wir antworten per E-Mail mit den nächsten Schritten.",
   "rfqError": "Bitte korrigieren Sie 1 Feld unten.",
+  "rfqUnavailable": "Das Anfrageformular ist möglicherweise nicht verfügbar. Sie können uns direkt per E-Mail kontaktieren.",
   "rfqServerError": "Ihre Anfrage konnte nicht gesendet werden. Bitte versuchen Sie es erneut oder schreiben Sie uns direkt.",
   "rfqReceived": "Anfrage erhalten",
   "rfqSuccess": "Vielen Dank. Ihre Anfrage ist eingegangen. Alle Konditionen werden in Ihrem Angebot festgelegt.",

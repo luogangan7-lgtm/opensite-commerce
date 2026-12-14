@@ -321,6 +321,7 @@
   "rfqSend": "Enviar solicitud",
   "rfqFinePrint": "Le responderemos por correo con los siguientes pasos.",
   "rfqError": "Corrige 1 campo a continuación.",
+  "rfqUnavailable": "Es posible que el formulario de consultas no esté disponible. Puedes escribirnos directamente por correo.",
   "rfqServerError": "No pudimos enviar tu solicitud. Inténtalo de nuevo o escríbenos por correo.",
   "rfqReceived": "Solicitud recibida",
   "rfqSuccess": "Gracias. Hemos recibido su solicitud. Todas las condiciones comerciales se fijan en su cotización.",

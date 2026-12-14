@@ -321,6 +321,7 @@
   "rfqSend": "发送询盘",
   "rfqFinePrint": "我们会通过邮件回复下一步安排。",
   "rfqError": "请修改下方 1 项。",
+  "rfqUnavailable": "在线询盘可能暂时无法使用，您可以直接发邮件联系我们。",
   "rfqServerError": "询盘发送失败，请重试或直接发邮件联系我们。",
   "rfqReceived": "询盘已收到",
   "rfqSuccess": "感谢您的询盘，我们已收到。所有商务条款均在报价中确定。",
