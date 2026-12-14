@@ -321,6 +321,7 @@
   "rfqSend": "Envoyer la demande",
   "rfqFinePrint": "Nous vous répondons par e-mail avec les prochaines étapes.",
   "rfqError": "Veuillez corriger 1 champ ci-dessous.",
+  "rfqUnavailable": "Le formulaire de demande est peut-être indisponible. Vous pouvez nous écrire directement par e-mail.",
   "rfqServerError": "Nous n'avons pas pu envoyer votre demande. Réessayez ou écrivez-nous directement.",
   "rfqReceived": "Demande reçue",
   "rfqSuccess": "Merci. Votre demande est bien reçue. Toutes les conditions commerciales sont fixées dans votre devis.",

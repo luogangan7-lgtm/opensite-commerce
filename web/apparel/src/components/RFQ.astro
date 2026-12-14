@@ -9,12 +9,15 @@ const locale = pageLocale(Astro.url), t = dictionaries[locale];
 // Isolate the catalog code inside Arabic prose so hyphenated SKUs retain their order.
 const code = locale === 'ar' ? `\u2068${product}\u2069` : product;
 const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
-const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entries(t).filter(([key]) => key.startsWith('error.') || ['sending', 'success', 'rfqError', 'rfqServerError'].includes(key))) };
+const messages = { ...abuseMessages[locale], rfqUnavailable: t.rfqUnavailable, ...Object.fromEntries(Object.entries(t).filter(([key]) => key.startsWith('error.') || ['sending', 'success', 'rfqError', 'rfqServerError'].includes(key))) };
 ---
 <form id="rfq-form" class:list={['rfq', { 'quote-rfq': quoteSection }]} data-state="Default" novalidate action="/api/rfq" method="post" data-success-url={getRelativeLocaleUrl(locale, "/contact/") + "?sent=1"} data-private-label={t["home.bm.private-title"].replace(/^02 · /, "")} data-sample-label={t.requestSample} data-messages={JSON.stringify(messages)}>
 <input type="hidden" name="locale" value={locale} />
 {quoteSection && <h2>{t.rfqTitle}</h2>}<p class="muted rfq-intro" data-prefill-context>{t.rfqIntro}</p>
-<p class="form-status" tabindex="-1" role="status" aria-live="polite" id="rfq-status"></p>
+<div class="form-feedback">
+  <p class="form-status" tabindex="-1" role="status" aria-live="polite" id="rfq-status"></p>
+  <a id="rfq-email" href={`mailto:${t['cp5.address']}`} dir="ltr" hidden>{t['cp5.address']}</a>
+</div>
 <div class="form-pair"><label>{t.firstName}<input name="first_name" placeholder={t.firstNamePlaceholder} autocomplete="given-name" required maxlength="50" /></label>
 <label>{t.lastName}<input name="last_name" placeholder={t.lastNamePlaceholder} autocomplete="family-name" required maxlength="50" /></label></div>
 <label>{t.rfqEmail}<input name="email" type="email" placeholder={t.rfqEmailPlaceholder} autocomplete="email" required maxlength="254" dir="ltr" /></label>
@@ -32,6 +35,16 @@ const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entrie
     const messages: Record<string, string> = JSON.parse(form.dataset.messages!);
     const showFieldErrors = form.classList.contains('quote-rfq');
     const challenge = form.querySelector<HTMLElement>('.cf-turnstile');
+    const status = form.querySelector<HTMLElement>('.form-status')!;
+    const emailFallback = form.querySelector<HTMLAnchorElement>('#rfq-email')!;
+    const setStatus = (message: string, offerEmail = false) => {
+      status.textContent = message;
+      emailFallback.hidden = !offerEmail;
+    };
+    const isContact = /\/contact\/?$/.test(window.location.pathname);
+    const query = new URLSearchParams(window.location.search);
+    const sent = query.get('sent') === '1';
+    let submitAttempted = false;
     form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="hidden"]), textarea').forEach(input => {
       input.addEventListener('invalid', () => input.setCustomValidity(messages[input.validity.typeMismatch ? 'error.email' : 'error.required']));
       input.addEventListener('input', () => {
@@ -40,13 +53,12 @@ const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entrie
         if (showFieldErrors) input.removeAttribute('aria-describedby');
       });
     });
-    if (/\/contact\/?$/.test(window.location.pathname)) {
-      // The full catalog is needed only for contact prefill, after first paint.
-      const { parseRfqPrefill } = await import('../data/rfq-prefill');
-      const query = new URLSearchParams(window.location.search);
+    async function prefillContact() {
+      const modules = await Promise.all([import('../data/rfq-prefill'), import('../i18n')]).catch(() => null);
+      if (!modules || submitAttempted) return;
+      const [{ parseRfqPrefill }, { productText, pageLocale }] = modules;
       const prefill = parseRfqPrefill(query);
       const message = form.querySelector<HTMLTextAreaElement>('[name="message"]')!;
-      const { productText, pageLocale } = await import('../i18n');
       const text = prefill.product ? productText[pageLocale(new URL(window.location.href))][prefill.product.slug] : undefined;
       const lines = [
         prefill.intent === 'private-label' ? form.dataset.privateLabel! : '',
@@ -54,22 +66,20 @@ const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entrie
         prefill.colour || '',
         prefill.type === 'sample' ? form.dataset.sampleLabel! : '', prefill.subject || '',
       ].filter(Boolean);
-      if (lines.length) message.value = lines.join('\n');
+      if (lines.length && !message.value) message.value = lines.join('\n');
       if (prefill.product) {
         form.querySelector<HTMLElement>('[data-prefill-context]')!.textContent = lines.join(' · ');
-      }
-      if (prefill.product) {
         const input = document.createElement('input');
         input.type = 'hidden'; input.name = 'product_slug'; input.value = prefill.product.slug;
         form.append(input);
       }
-      if (query.get('sent') === '1') form.querySelector<HTMLElement>('.form-status')!.textContent = messages.success;
     }
     form.addEventListener('submit' , async event => {
-      event.preventDefault(); const button = form.querySelector('button')!; const status = form.querySelector<HTMLElement>('.form-status')!;
+      event.preventDefault(); const button = form.querySelector('button')!;
       if (button.disabled) return;
+      submitAttempted = true;
       if (!form.checkValidity()) {
-        form.dataset.state = 'Error'; status.textContent = messages.rfqError;
+        form.dataset.state = 'Error'; setStatus(messages.rfqError);
         form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(':invalid').forEach(input => {
           input.setAttribute('aria-invalid', 'true');
           input.setAttribute('aria-describedby', 'rfq-status');
@@ -92,11 +102,11 @@ const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entrie
       const data = new FormData(form);
       if (challenge && !data.get('cf-turnstile-response')) {
         form.dataset.state = 'Error';
-        status.textContent = messages['error.challenge'];
+        setStatus(messages['error.challenge']);
         status.focus();
         return;
       }
-      button.disabled = true; form.dataset.state = 'Submitting'; form.setAttribute('aria-busy', 'true'); status.textContent = messages.sending;
+      button.disabled = true; form.dataset.state = 'Submitting'; form.setAttribute('aria-busy', 'true'); setStatus(messages.sending);
       let navigating = false;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 15000);
@@ -104,15 +114,14 @@ const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entrie
         const response = await fetch(form.action, { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(data)) });
         const result = response.status === 204 ? {} : await response.json();
         const keys = Object.values(result.errors || { error: result.error || 'error.storage' });
-        status.textContent = response.ok ? messages.success : keys.map(key => messages[String(key)] || messages['error.storage']).join(' ');
-        if (response.ok) { window.dispatchEvent(new Event('apparel:lead')); navigating = true; window.location.assign(form.dataset.successUrl!); }
+        if (response.ok) { setStatus(messages.success); window.dispatchEvent(new Event('apparel:lead')); navigating = true; window.location.assign(form.dataset.successUrl!); }
         else {
           const formError = response.status === 400 || (response.status === 403 && result.error === 'error.challenge');
           form.dataset.state = formError ? 'Error' : 'ServerError';
-          if (!formError) status.textContent = messages.rfqServerError;
+          setStatus(formError ? keys.map(key => messages[String(key)] || messages['error.storage']).join(' ') : messages.rfqServerError, !formError);
           status.focus();
         }
-      } catch { form.dataset.state = 'ServerError'; status.textContent = messages['error.network']; status.focus(); }
+      } catch { form.dataset.state = 'ServerError'; setStatus(messages['error.network'], true); status.focus(); }
       finally {
         clearTimeout(timeout); form.removeAttribute('aria-busy'); button.disabled = navigating;
         if (!navigating && challenge) (window as Window & { turnstile?: { reset(container: HTMLElement): void } }).turnstile?.reset(challenge);
@@ -120,6 +129,23 @@ const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entrie
     });
     // Prevent native URL-encoded submission before the JSON handler is ready.
     form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = false;
+    if (isContact && sent) setStatus(messages.success);
+    if (isContact && !sent) {
+      if (window.location.search) void prefillContact();
+      let available: boolean;
+      try {
+        const response = await fetch('/api/rfq?availability=1', {
+          referrerPolicy: 'no-referrer',
+          credentials: 'omit',
+          redirect: 'error',
+          signal: AbortSignal.timeout(2500),
+        });
+        available = response.status === 200 && (await response.json())?.available === true;
+      } catch {
+        available = false;
+      }
+      if (!available && !submitAttempted) setStatus(messages.rfqUnavailable, true);
+    }
   });
 </script>
 
@@ -131,8 +157,9 @@ const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entrie
 .rfq .form-pair { gap: var(--sy-space-md); }
 .rfq label { gap: var(--sy-space-2xs); }
 .rfq input, .rfq textarea { font-size: var(--sy-text-body); padding: var(--sy-space-sm) var(--sy-space-md); }
-.rfq .form-status:empty { display: none; }
-.rfq[data-state="Error"] .form-status, .rfq[data-state="ServerError"] .form-status { color: var(--sy-color-error); background: var(--sy-color-error-bg); padding: var(--sy-space-sm); }
+.rfq .form-feedback:has(.form-status:empty) { display: none; }
+.rfq[data-state="Error"] .form-feedback, .rfq .form-feedback:has(a:not([hidden])) { color: var(--sy-color-error); background: var(--sy-color-error-bg); padding: var(--sy-space-sm); border-radius: var(--sy-radius-card); }
+.rfq .form-feedback a { color: inherit; font-size: inherit; text-decoration: underline; overflow-wrap: anywhere; }
 .rfq [aria-invalid="true"] { border-color: var(--sy-color-error); }
 @media (max-width: 767px) { .rfq { padding: var(--sy-space-lg); } .rfq h2 { font-size: var(--sy-text-h3-mobile); } .rfq .form-pair { grid-template-columns: minmax(0, 1fr); } }
 
@@ -178,7 +205,7 @@ const messages = { ...abuseMessages[locale], ...Object.fromEntries(Object.entrie
 .quote-rfq .form-pair { column-gap: var(--sy-space-md); align-items: start; }
 .quote-rfq input, .quote-rfq textarea { border-color: var(--sy-color-hairline); padding-inline: var(--sy-space-sm); }
 .quote-rfq [aria-invalid="true"] { border-color: var(--sy-color-error); }
-.quote-rfq[data-state="Error"] .form-status, .quote-rfq[data-state="ServerError"] .form-status { padding: 0; background: none; }
+.quote-rfq[data-state="Error"] .form-feedback, .quote-rfq .form-feedback:has(a:not([hidden])) { padding: 0; background: none; font-size: var(--sy-text-small); }
 .quote-rfq .form-status, .quote-rfq :global(.rfq-field-error) { font-size: var(--sy-text-small); }
 .quote-rfq :global(.rfq-field-error) { display: none; color: var(--sy-color-error); }
 .quote-rfq label:has([aria-invalid="true"]) > :global(.rfq-field-error) { display: block; }

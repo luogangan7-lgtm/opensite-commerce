@@ -16,6 +16,7 @@ const mobileContactHeight = { en: 4015, ar: 3783, zh: 3772 };
 for (const locale of ['en', 'ar', 'zh'] as const) for (const width of [390, 768, 1440]) {
   test(`F3 quote sibling rows ${locale} ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    await page.route('**/api/rfq?availability=1', request => request.fulfill({ json: { available: true } }));
     for (const route of ['/', '/contact/']) {
       await page.goto(`${locale === 'en' ? '' : '/' + locale}${route}`);
       await page.evaluate(() => document.fonts.ready);
@@ -93,6 +94,9 @@ for (const locale of ['en', 'ar', 'zh'] as const) for (const width of [390, 768,
         await submit.click();
         await expect(form).toHaveAttribute('data-state', 'ServerError');
         await expect(form.locator('.form-status')).toHaveText(dictionaries[locale].rfqServerError);
+        const emailFallback = form.getByRole('link', { name: dictionaries[locale]['cp5.address'] });
+        await expect(emailFallback).toBeVisible();
+        await expect(emailFallback).toHaveAttribute('href', `mailto:${dictionaries[locale]['cp5.address']}`);
         expect(await statusMatchesError()).toBe(true);
       }
     }
