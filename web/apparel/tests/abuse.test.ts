@@ -1,6 +1,6 @@
 /** Abuse boundary gate: synthetic cache, Siteverify and storage; no live credentials. */
 import { afterEach, test, expect, mock, spyOn } from 'bun:test';
-import { onRequestPost } from '../functions/api/rfq';
+import { onRequestGet, onRequestPost } from '../functions/api/rfq';
 const env = { SUPABASE_URL: 'https://database.example.invalid', SUPABASE_SECRET_KEY: 'synthetic', TURNSTILE_SECRET_KEY: 'synthetic' };
 const body = { name: 'CI', company: 'CI', email: 'ci@example.invalid', message: 'Synthetic inquiry', 'cf-turnstile-response': 'synthetic-token' };
 const originalCaches = Object.getOwnPropertyDescriptor(globalThis, 'caches');
@@ -11,6 +11,7 @@ function setup(success = true) {
   const calls: Request[] = [];
   spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const r = new Request(input, init); calls.push(r);
+    if (r.method === 'HEAD') return new Response(null);
     return r.url.includes('siteverify') ? Response.json({ success, hostname: 'example.invalid', action: 'rfq' }) : Response.json([{ id: '524f5000-0000-4000-8000-000000000001' }], { status: 201 });
   });
   const run = (value = body, ip = '192.0.2.1', bindings = env) => onRequestPost({ request: new Request('https://example.invalid/api/rfq', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: JSON.stringify(value) }), env: bindings });
@@ -22,6 +23,20 @@ test('Turnstile rejection returns private 403 before storage', async () => {
 test('sixth attempt per IP in ten minutes returns 429; other IP remains usable', async () => {
   const f = setup(); for (let i = 0; i < 5; i++) expect((await f.run()).status).toBeLessThan(400);
   const r = await f.run(); expect(r.status).toBe(429); expect(r.headers.get('Retry-After')).toBeTruthy(); expect((await f.run(body, '192.0.2.2')).status).toBe(204);
+});
+test('availability neither consumes nor depends on the protected POST quota', async () => {
+  const f = setup();
+  const bindings = { ...env, ASSETS: { fetch: () => Response.json({ required: true }) } };
+  const probe = () => onRequestGet({
+    request: new Request('https://example.invalid/api/rfq?availability=1', { headers: { 'CF-Connecting-IP': '192.0.2.1' } }),
+    env: bindings,
+  });
+  expect((await probe()).status).toBe(200);
+  expect(f.calls.map(call => call.method)).toEqual(['HEAD']);
+  for (let i = 0; i < 5; i++) expect((await f.run(body, '192.0.2.1', bindings)).status).toBe(204);
+  expect((await f.run(body, '192.0.2.1', bindings)).status).toBe(429);
+  expect((await probe()).status).toBe(200);
+  expect(f.calls.map(call => call.method)).toEqual(['HEAD', ...Array(10).fill('POST'), 'HEAD']);
 });
 test('verified normal path returns empty 204 and private token never reaches storage', async () => {
   const f = setup(); const r = await f.run(); expect(r.status).toBe(204); expect(await r.text()).toBe('');

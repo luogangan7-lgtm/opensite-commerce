@@ -1,12 +1,112 @@
 /** RFQ contract gate; Bun stubs PostgREST, never contacts external storage or records real PII. */
 import { afterEach, test, expect, mock, spyOn } from 'bun:test';
-import { onRequestPost } from '../functions/api/rfq';
+import { onRequestGet, onRequestPost } from '../functions/api/rfq';
 import mailer from '../rfq-mailer';
 import { rfqMailEndpoint, scheduleRfqNotification } from '../rfq-notification';
 const id = '524f5000-0000-4000-8000-000000000001';
 const env = { SUPABASE_URL: 'https://database.example.invalid', SUPABASE_SECRET_KEY: 'ci-private-placeholder' };
 const valid = { name: 'CI Buyer', company: 'CI Example', email: 'buyer@example.invalid', message: 'Please quote a sample.', website: '' };
 afterEach(() => mock.restore());
+
+const availabilityRequest = new Request('https://example.invalid/api/rfq?availability=1', {
+  headers: { 'CF-Connecting-IP': '192.0.2.1', Cookie: 'buyer=synthetic', Referer: 'https://example.invalid/contact/?private=1', Authorization: 'Bearer buyer' },
+});
+const availabilityEnv = { ...env, ASSETS: { fetch: () => Response.json({ required: false }) } };
+
+test.each([false, true])('availability checks storage once with matching Turnstile policy (%s)', async (required) => {
+  const assets = mock((_request: Request) => Response.json({ required }));
+  const mail = mock(() => new Response(null));
+  const waitUntil = mock(() => {});
+  const upstream = spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, {
+    headers: { 'Content-Range': '*/*', 'X-Private': 'private detail' },
+  }));
+  const response = await onRequestGet({
+    request: availabilityRequest,
+    env: { ...env, ASSETS: { fetch: assets }, TURNSTILE_SECRET_KEY: required ? 'synthetic' : '', RFQ_MAILER: { fetch: mail } },
+    waitUntil,
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(response.headers.has('X-Private')).toBe(false);
+  expect(await response.json()).toEqual({ available: true });
+  expect(assets).toHaveBeenCalledTimes(1);
+  expect(assets.mock.calls[0][0].url).toBe('https://example.invalid/rfq-policy.json');
+  expect([...assets.mock.calls[0][0].headers]).toEqual([]);
+  expect(upstream).toHaveBeenCalledTimes(1);
+  const [input, init] = upstream.mock.calls[0];
+  const probe = new Request(input, init);
+  expect(probe.url).toBe(`${env.SUPABASE_URL}/rest/v1/apparel_rfq?select=id&id=is.null&limit=1`);
+  expect(probe.method).toBe('HEAD');
+  expect(probe.body).toBeNull();
+  expect(probe.redirect).toBe('manual');
+  expect(probe.cache).toBe('no-store');
+  expect(Object.fromEntries(probe.headers)).toEqual({ apikey: env.SUPABASE_SECRET_KEY, authorization: `Bearer ${env.SUPABASE_SECRET_KEY}` });
+  expect(mail).not.toHaveBeenCalled();
+  expect(waitUntil).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['storage URL', { ...availabilityEnv, SUPABASE_URL: '' }],
+  ['storage secret', { ...availabilityEnv, SUPABASE_SECRET_KEY: '' }],
+  ['assets', env],
+  ['policy fetch failure', { ...env, ASSETS: { fetch: () => { throw Error('private assets detail'); } } }],
+  ['policy HTTP failure', { ...env, ASSETS: { fetch: () => new Response(null, { status: 404 }) } }],
+  ['invalid policy', { ...env, ASSETS: { fetch: () => Response.json({ required: 'false' }) } }],
+  ['Turnstile secret', { ...env, ASSETS: { fetch: () => Response.json({ required: true }) } }],
+  ['Turnstile site configuration', { ...availabilityEnv, TURNSTILE_SECRET_KEY: 'synthetic' }],
+] as const)('availability skips storage for missing or invalid %s', async (_label, bindings) => {
+  const upstream = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected fetch'));
+  const response = await onRequestGet({ request: availabilityRequest, env: bindings });
+  expect(response.status).toBe(503);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(await response.json()).toEqual({ available: false });
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+test.each(['', '?availability=0', '?availability=1&email=synthetic'])('GET %s skips the availability probe', async (query) => {
+  const upstream = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected fetch'));
+  const assets = mock(availabilityEnv.ASSETS.fetch);
+  const response = await onRequestGet({
+    request: new Request(`https://example.invalid/api/rfq${query}`),
+    env: { ...env, ASSETS: { fetch: assets } },
+  });
+  expect(response.status).toBe(404);
+  expect(upstream).not.toHaveBeenCalled();
+  expect(assets).not.toHaveBeenCalled();
+});
+
+test.each([204, 302, 401, 503])('availability returns only false on upstream %s', async (status) => {
+  const upstream = spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, {
+    status, headers: { Location: 'https://untrusted.example.invalid/', 'X-Private': 'private detail' },
+  }));
+  const response = await onRequestGet({ request: availabilityRequest, env: availabilityEnv });
+  expect(response.status).toBe(503);
+  expect(response.headers.has('Location')).toBe(false);
+  expect(response.headers.has('X-Private')).toBe(false);
+  expect(await response.json()).toEqual({ available: false });
+  expect(upstream).toHaveBeenCalledTimes(1);
+});
+
+test('availability hides an upstream network failure', async () => {
+  const upstream = spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('private network detail'));
+  const response = await onRequestGet({ request: availabilityRequest, env: availabilityEnv });
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({ available: false });
+  expect(upstream).toHaveBeenCalledTimes(1);
+});
+
+test('the availability deadline aborts the storage request', async () => {
+  const deadline = spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('private timeout detail', 'TimeoutError')));
+  const upstream = spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+    init?.signal?.throwIfAborted();
+    return new Response(null);
+  });
+  const response = await onRequestGet({ request: availabilityRequest, env: availabilityEnv });
+  expect(deadline).toHaveBeenCalledWith(2000);
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({ available: false });
+  expect(upstream).toHaveBeenCalledTimes(1);
+});
 function fixture(body: unknown, upstream: Response | Error = Response.json([{ id }], { status: 201 }), path = '/api/rfq') {
   const writes: Request[] = [];
   const pending: Promise<unknown>[] = [];

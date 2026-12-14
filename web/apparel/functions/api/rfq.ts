@@ -8,16 +8,21 @@ type Context = {
 };
 export const RFQ_IP_LIMIT = 5;
 export const RFQ_WINDOW_SECONDS = 600;
+async function turnstilePolicy(request: Request, assets: NonNullable<Context['env']['ASSETS']>): Promise<boolean> {
+  const policy = await assets.fetch(new Request(new URL('/rfq-policy.json', request.url)));
+  if (!policy.ok) throw Error('policy');
+  const value = await policy.json() as { required?: unknown };
+  if (typeof value.required !== 'boolean') throw Error('policy');
+  return value.required;
+}
+
 // ponytail: Cache API counters are per-colo and non-atomic; Turnstile remains the primary abuse barrier.
 async function abuseCheck(request: Request, env: Context['env']): Promise<Response | undefined> {
   let required = Boolean(env.TURNSTILE_SECRET_KEY?.trim());
   try {
     if (env.ASSETS) {
-      const policy = await env.ASSETS.fetch(new Request(new URL('/rfq-policy.json', request.url)));
-      if (!policy.ok) throw Error('policy');
-      const value = await policy.json() as { required?: unknown };
-      if (typeof value.required !== 'boolean') throw Error('policy');
-      required ||= value.required;
+      const policyRequired = await turnstilePolicy(request, env.ASSETS);
+      required ||= policyRequired;
     }
     if (required && !env.TURNSTILE_SECRET_KEY?.trim()) throw Error('configuration');
     const ip = request.headers.get('CF-Connecting-IP');
@@ -37,6 +42,27 @@ async function abuseCheck(request: Request, env: Context['env']): Promise<Respon
 const limits = { name: 101, company: 150, email: 254, message: 2000 } as const;
 const optionalLimits = { country: 80, product_slug: 120, quantity_note: 200, source_page: 300 } as const;
 const reply = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+
+export async function onRequestGet({ request, env }: Context): Promise<Response> {
+  if (new URL(request.url).search !== '?availability=1') return reply(404, { available: false });
+  try {
+    const { ASSETS, SUPABASE_URL, SUPABASE_SECRET_KEY, TURNSTILE_SECRET_KEY } = env;
+    if (!ASSETS || !SUPABASE_URL?.trim() || !SUPABASE_SECRET_KEY?.trim()) return reply(503, { available: false });
+    if (await turnstilePolicy(request, ASSETS) !== Boolean(TURNSTILE_SECRET_KEY?.trim())) return reply(503, { available: false });
+    const response = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/apparel_rfq?select=id&id=is.null&limit=1`, {
+      method: 'HEAD',
+      headers: { apikey: SUPABASE_SECRET_KEY, Authorization: `Bearer ${SUPABASE_SECRET_KEY}` },
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(2000),
+    });
+    const available = response.status === 200;
+    return reply(available ? 200 : 503, { available });
+  } catch {
+    return reply(503, { available: false });
+  }
+}
+
 export async function onRequestPost(context: Context): Promise<Response> {
   const { request, env } = context;
   const blocked = await abuseCheck(request, env);
